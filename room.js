@@ -16,12 +16,19 @@ precision highp float;
 uniform vec2 uResolution;
 uniform vec2 uLook;
 uniform sampler2D uWallpaper;
+uniform sampler2D uArt;
+uniform float uArtReady;
 out vec4 outColor;
 
 const vec3 ROOM_MIN=vec3(-3.85,0.,-4.20);
 const vec3 ROOM_MAX=vec3(3.85,3.15,4.0);
 const vec3 TV_MIN=vec3(-1.35,1.15,-4.15);
 const vec3 TV_MAX=vec3(1.35,2.685,-4.065);
+// Framed Wonderland: centered in the 2.50m span left of the TV.
+const vec2 ART_CENTER=vec2(-2.60,1.9175);
+const vec2 ART_SIZE=vec2(1.36,1.651);
+const float ART_FRONT=-4.115;
+
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
 float noise(vec2 p){
@@ -148,6 +155,10 @@ void main(){
       float sd=rectDistance(vec2(p.x,p.y-1.9175),vec2(1.35,.7675));
       // Soft ambient occlusion immediately around the mounted television.
       c*=1.-.56*exp(-max(0.,sd)*12.);
+      if(uArtReady>.5){
+        float artShadow=rectDistance(p.xy-ART_CENTER-vec2(.025,-.030),ART_SIZE*.5);
+        c*=1.-.46*exp(-max(0.,artShadow)*16.);
+      }
     }
   }
   // Broad, warm, indirect overhead illumination, without visible fixtures.
@@ -190,6 +201,30 @@ void main(){
       }
     } else {c*=.6;}
   }
+  // The side of the wood moulding is a shallow physical box, with the
+  // transparent source image on its front plane, preserving the ornate edge.
+  if(uArtReady>.5){
+    vec2 inside=ART_SIZE*.5-vec2(.011);
+    vec3 artN;
+    float artBox=boxEntry(ro,rd,vec3(ART_CENTER-inside,-4.19),
+                         vec3(ART_CENTER+inside,ART_FRONT-.003),artN);
+    if(artBox<t && artBox<tvt){
+      vec3 side=ro+rd*artBox;
+      c=vec3(.085,.049,.026);
+      c+=vec3(.13,.078,.036)*exp(-pow((side.z-(ART_FRONT-.019))/.009,2.));
+      if(artN.y<-.5)c*=.63;
+    }
+    if(rd.z<0.){
+      float artT=(ART_FRONT-ro.z)/rd.z;
+      vec2 h=(ro+rd*artT).xy;
+      vec2 artUV=(h-ART_CENTER)/ART_SIZE+.5;
+      if(artT>0. && artT<t && artT<tvt &&
+         all(greaterThanEqual(artUV,vec2(0.))) && all(lessThanEqual(artUV,vec2(1.)))){
+        vec4 picture=texture(uArt,vec2(artUV.x,1.-artUV.y));
+        c=mix(c,picture.rgb*vec3(.99,.97,.94),picture.a);
+      }
+    }
+  }
   float vignette=1.-.12*dot(screen*.75,screen*.75);
   c*=vignette;
   outColor=vec4(clamp(c,0.,1.),1.);
@@ -219,6 +254,17 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+// A second, local image texture keeps the portrait independent of wallpaper.
+const artTexture=gl.createTexture();
+gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,artTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.uniform1i(gl.getUniformLocation(program,'uArt'),1);
+const uArtReady=gl.getUniformLocation(program,'uArtReady');
+gl.uniform1f(uArtReady,0);
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=null,dirty=true;
@@ -278,11 +324,20 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const image=new Image();
 image.onload=()=>{
-  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   gl.generateMipmap(gl.TEXTURE_2D);
   loaded=true;draw();room.classList.add('ready');
 };
 image.onerror=()=>console.error('Midnight Room: wallpaper unavailable');
 image.src='royal-damask.webp';
+const artImage=new Image();
+artImage.onload=()=>{
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,artTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,artImage);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uArtReady,1.);
+  if(loaded)draw();
+};
+artImage.onerror=()=>console.error('Midnight Room: framed art unavailable');
+artImage.src='framed-wonderland.webp';
 })();
