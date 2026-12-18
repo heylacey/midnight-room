@@ -61,7 +61,7 @@ const float ART_FRONT=-4.115;
 const vec3 LAMP_BASE=vec3(-3.34,.002,-3.54);
 const vec2 LAMP_SIZE=vec2(.625,2.06);
 // The supplied empty walnut display cabinet, standing to the right of the TV.
-// Its transparent front artwork is anchored in world space, just off the wall.
+// Its transparent front artwork is anchored parallel to the rear wall.
 const vec3 CABINET_BASE=vec3(2.60,.002,-3.76);
 const vec2 CABINET_SIZE=vec2(1.203,2.75);
 
@@ -180,7 +180,7 @@ void main(){
     // Soft contact occlusion under the feet and cabinet body.
     if(uCabinetReady>.5){
       vec2 delta=p.xz-CABINET_BASE.xz;
-      float shadow=rectDistance(delta+vec2(0.,.04),vec2(.55,.20));
+      float shadow=rectDistance(delta+vec2(0.,.18),vec2(.55,.23));
       c*=1.-.43*exp(-pow(max(0.,shadow)/.20,2.));
     }
   } else if(ceilingSurface){
@@ -295,13 +295,12 @@ void main(){
   // Perspective-correct, floor-mounted display cabinet to the TV's right.
   // The camera stays at one location and rotates; the plane never follows the cursor.
   if(uCabinetReady>.5){
-    vec3 cabinetNormal=normalize(vec3(ro.x-CABINET_BASE.x,0.,ro.z-CABINET_BASE.z));
-    vec3 cabinetRight=vec3(cabinetNormal.z,0.,-cabinetNormal.x);
-    float denom=dot(rd,cabinetNormal);
-    if(denom<-.0001){
-      float cabinetT=dot(CABINET_BASE-ro,cabinetNormal)/denom;
+    // Fixed front plane: its horizontal axis is exactly parallel to the
+    // wallpapered back wall, so both shelves and feet sit square, not angled.
+    if(rd.z<-.0001){
+      float cabinetT=(CABINET_BASE.z-ro.z)/rd.z;
       vec3 h=ro+rd*cabinetT-CABINET_BASE;
-      vec2 xy=vec2(dot(h,cabinetRight),h.y);
+      vec2 xy=h.xy;
       vec2 uv=vec2(xy.x/CABINET_SIZE.x+.5,1.-xy.y/CABINET_SIZE.y);
       if(cabinetT>0. && cabinetT<t && cabinetT<tvt &&
           all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
