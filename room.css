@@ -12,4 +12,4 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .fallback-ceiling{position:absolute;inset:0 0 88%;background:#686764;clip-path:polygon(0 0,100% 0,90% 100%,10% 100%)}
 
 /* Warm pinpoints remain visible in the non-WebGL fallback. */
-.fallback-wall::before{content:"";position:absolute;left:0;right:0;top:0;height:25px;background:radial-gradient(circle at 9px 8px,#fff9dc 0 1.3px,#ffcf7b 1.5px 2px,#e6a34e44 3px,transparent 9px) 0 0/21px 24px repeat-x;filter:drop-shadow(0 0 4px #dba75088);pointer-events:none;z-index:2}
+.fallback-wall::before{content:"";position:absolute;left:0;right:0;top:0;height:25px;background:radial-gradient(circle at 9px 8px,#fffde8 0 1.8px,#ffda86 2px 3px,#efb25888 4px,transparent 11px) 0 0/21px 24px repeat-x;filter:drop-shadow(0 0 6px #ffc969bb);pointer-events:none;z-index:2}

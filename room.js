@@ -66,19 +66,20 @@ vec3 fairyLights(vec3 wallColor, vec2 wall, float wallWidth){
   float wireY=fairyHeight(phase);
   float pixel=clamp(length(fwidth(wall))*.55,.001,.012);
   float wire=1.-smoothstep(.0025,.0025+pixel,abs(wall.y-wireY));
-  // Six warm microbulbs per swag, with a tiny amber halo on the paper.
+  // Six warm microbulbs per swag, with a luminous warm halo on the paper.
   float bulbPhase=floor(phase*6.+.5)/6.;
   float bulbX=bulbPhase*wallWidth/spanCount;
   vec2 delta=wall-vec2(bulbX,fairyHeight(bulbPhase)-.008);
   float d=length(delta*vec2(1.,.8));
-  float halo=exp(-d*d/.0036);
-  float glow=exp(-d*d/.00036);
-  float core=1.-smoothstep(.010,.010+pixel,d);
-  float sparkle=1.-smoothstep(.003,.003+pixel,d);
+  float halo=exp(-d*d/.0064);
+  float glow=exp(-d*d/.0009);
+  float core=1.-smoothstep(.013,.013+pixel,d);
+  float sparkle=1.-smoothstep(.005,.005+pixel,d);
   vec3 c=mix(wallColor,vec3(.19,.115,.055),wire*.8);
-  c+=vec3(.105,.054,.014)*halo+vec3(.24,.12,.035)*glow;
-  c=mix(c,vec3(1.,.81,.40),core);
-  c=mix(c,vec3(1.,.98,.86),sparkle);
+  c+=vec3(.22,.118,.035)*halo+vec3(.48,.26,.075)*glow;
+  c+=vec3(.035,.018,.005)*exp(-pow((wall.y-wireY)/.16,2.));
+  c=mix(c,vec3(1.,.90,.61),core);
+  c=mix(c,vec3(1.,.995,.94),sparkle);
   return c;
 }
 float rectDistance(vec2 p,vec2 halfSize){
@@ -151,7 +152,7 @@ void main(){
   }
   if(ceilingSurface){
     float wallGap=min(min(p.x-ROOM_MIN.x,ROOM_MAX.x-p.x),min(p.z-ROOM_MIN.z,ROOM_MAX.z-p.z));
-    c+=vec3(.105,.050,.010)*exp(-wallGap*wallGap/.075);
+    c+=vec3(.19,.10,.028)*exp(-wallGap*wallGap/.10);
   }
 
   // A thin actual 3-D mounted television, rather than a sticker on the wall.
