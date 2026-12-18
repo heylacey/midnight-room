@@ -5,8 +5,8 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 #room:focus-visible{outline:2px solid #b79b64;outline-offset:-2px}
 #view{position:absolute;z-index:1;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .3s ease}
 #room.ready #view{opacity:1}
-.fallback{position:absolute;z-index:0;inset:0;background:url(astronomers-salon.webp) center / clamp(230px,34vw,560px) repeat}
-.fallback-wall{position:absolute;inset:12% 10% 20%;background:url(astronomers-salon.webp) center / clamp(230px,34vw,560px) repeat;box-shadow:0 0 65px #0008, inset 0 0 35px #0004}
+.fallback{position:absolute;z-index:0;inset:0;background:url(royal-damask.webp) center / clamp(110px,16vw,300px) repeat}
+.fallback-wall{position:absolute;inset:12% 10% 20%;background:url(royal-damask.webp) center / clamp(110px,16vw,300px) repeat;box-shadow:0 0 65px #0008, inset 0 0 35px #0004}
 .fallback-tv{position:absolute;width:35%;aspect-ratio:16/9;left:50%;top:43%;transform:translate(-50%,-50%);background:linear-gradient(145deg,#1d2228,#020304 45%,#08090b);border:3px solid #16181b;border-radius:3px;box-shadow:0 12px 28px #0009}
 .fallback-floor{position:absolute;inset:80% 0 0;background:repeating-linear-gradient(105deg,#6e5742 0,#7d634a 10%,#59452f 10.1%,#7a6147 10.4%);clip-path:polygon(10% 0,90% 0,100% 100%,0 100%)}
 .fallback-ceiling{position:absolute;inset:0 0 88%;background:#686764;clip-path:polygon(0 0,100% 0,90% 100%,10% 100%)}

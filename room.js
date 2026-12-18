@@ -1,6 +1,6 @@
 /* Midnight Room — zero-dependency WebGL interior.
    All dimensions are world-space meters. Edit ROOM and TV bounds in the shader
-   to add decor later. The wallpaper file is the Astronomer’s Salon artwork. */
+   to add decor later. The wallpaper file is the Royal Damask artwork. */
 (() => {
 'use strict';
 const room = document.getElementById('room');
@@ -117,7 +117,7 @@ void main(){
   } else {
     // Uniform wallpaper scale on all vertical faces, including in the corners.
     vec2 texel=abs(n.x)>.5?vec2(-p.z,p.y):vec2(p.x,p.y);
-    vec2 uv=vec2(texel.x/2.15+.13,1.-texel.y/2.15+.05);
+    vec2 uv=vec2(texel.x/1.4+.13,1.-texel.y/1.4875+.05);
     c=texture(uWallpaper,uv).rgb;
     c*=vec3(1.15,1.12,1.10);
     // Baseboard follows the room perimeter and is flush with the floor.
@@ -268,5 +268,5 @@ image.onload=()=>{
   loaded=true;draw();room.classList.add('ready');
 };
 image.onerror=()=>console.error('Midnight Room: wallpaper unavailable');
-image.src='astronomers-salon.webp';
+image.src='royal-damask.webp';
 })();
