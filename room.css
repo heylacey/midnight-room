@@ -16,6 +16,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 
 .fallback-art{position:absolute;left:16.25%;top:43%;width:17.66%;height:auto;transform:translate(-50%,-50%);object-fit:contain;filter:drop-shadow(2px 5px 5px #0009);pointer-events:none}
 
+.fallback-cabinet{position:absolute;left:83%;bottom:17%;height:min(60%,36vw);width:auto;transform:translateX(-50%);filter:drop-shadow(4px 6px 6px #0009);pointer-events:none}
 #fallback-lamp{position:absolute;left:9.5%;bottom:15%;height:min(47%,56vw);width:auto;transform:translateX(-50%);filter:drop-shadow(2px 3px 3px #0007);pointer-events:none}
 .fallback-lamp-glow{position:absolute;left:0;top:25%;width:30%;height:58%;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at 50% 35%,#eeb66d50,transparent 65%);pointer-events:none}
 #room.lamp-lit .fallback-lamp-glow{opacity:1}

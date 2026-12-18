@@ -45,6 +45,8 @@ uniform sampler2D uLampOff;
 uniform sampler2D uLampOn;
 uniform float uLampReady;
 uniform float uLampLevel;
+uniform sampler2D uCabinet;
+uniform float uCabinetReady;
 out vec4 outColor;
 
 const vec3 ROOM_MIN=vec3(-3.85,0.,-4.20);
@@ -58,6 +60,10 @@ const float ART_FRONT=-4.115;
 // A fixed, floor-anchored cutout facing the stationary camera position.
 const vec3 LAMP_BASE=vec3(-3.34,.002,-3.54);
 const vec2 LAMP_SIZE=vec2(.625,2.06);
+// The supplied empty walnut display cabinet, standing to the right of the TV.
+// Its transparent front artwork is anchored in world space, just off the wall.
+const vec3 CABINET_BASE=vec3(2.60,.002,-3.76);
+const vec2 CABINET_SIZE=vec2(1.203,2.75);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -171,6 +177,12 @@ void main(){
       c*=1.-.53*exp(-dot(baseDelta,baseDelta)*2.);
       c*=1.-.12*exp(-dot(baseDelta,baseDelta)*.32);
     }
+    // Soft contact occlusion under the feet and cabinet body.
+    if(uCabinetReady>.5){
+      vec2 delta=p.xz-CABINET_BASE.xz;
+      float shadow=rectDistance(delta+vec2(0.,.04),vec2(.55,.20));
+      c*=1.-.43*exp(-pow(max(0.,shadow)/.20,2.));
+    }
   } else if(ceilingSurface){
     c=ceilingFinish(p.xz);
   } else {
@@ -191,6 +203,10 @@ void main(){
       float sd=rectDistance(vec2(p.x,p.y-1.9175),vec2(1.35,.7675));
       // Soft ambient occlusion immediately around the mounted television.
       c*=1.-.56*exp(-max(0.,sd)*12.);
+      if(uCabinetReady>.5){
+        float cabinetShadow=rectDistance(p.xy-vec2(CABINET_BASE.x,CABINET_SIZE.y*.5),CABINET_SIZE*.5);
+        c*=1.-.28*exp(-pow(max(0.,cabinetShadow)/.23,2.));
+      }
       if(uArtReady>.5){
         float artShadow=rectDistance(p.xy-ART_CENTER-vec2(.025,-.030),ART_SIZE*.5);
         c*=1.-.46*exp(-max(0.,artShadow)*16.);
@@ -273,6 +289,24 @@ void main(){
          all(greaterThanEqual(artUV,vec2(0.))) && all(lessThanEqual(artUV,vec2(1.)))){
         vec4 picture=texture(uArt,vec2(artUV.x,1.-artUV.y));
         c=mix(c,picture.rgb*vec3(.99,.97,.94),picture.a);
+      }
+    }
+  }
+  // Perspective-correct, floor-mounted display cabinet to the TV's right.
+  // The camera stays at one location and rotates; the plane never follows the cursor.
+  if(uCabinetReady>.5){
+    vec3 cabinetNormal=normalize(vec3(ro.x-CABINET_BASE.x,0.,ro.z-CABINET_BASE.z));
+    vec3 cabinetRight=vec3(cabinetNormal.z,0.,-cabinetNormal.x);
+    float denom=dot(rd,cabinetNormal);
+    if(denom<-.0001){
+      float cabinetT=dot(CABINET_BASE-ro,cabinetNormal)/denom;
+      vec3 h=ro+rd*cabinetT-CABINET_BASE;
+      vec2 xy=vec2(dot(h,cabinetRight),h.y);
+      vec2 uv=vec2(xy.x/CABINET_SIZE.x+.5,1.-xy.y/CABINET_SIZE.y);
+      if(cabinetT>0. && cabinetT<t && cabinetT<tvt &&
+          all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
+        vec4 cabinet=texture(uCabinet,uv);
+        c=mix(c,cabinet.rgb*vec3(.98,.95,.91),cabinet.a);
       }
     }
   }
@@ -491,4 +525,23 @@ artImage.onload=()=>{
 };
 artImage.onerror=()=>console.error('Midnight Room: framed art unavailable');
 artImage.src='framed-wonderland.webp';
+// Cabinet texture uses its own texture unit to preserve the other interactive objects.
+const cabinetTexture=gl.createTexture(),uCabinetReady=gl.getUniformLocation(program,'uCabinetReady');
+gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,cabinetTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.uniform1i(gl.getUniformLocation(program,'uCabinet'),4);gl.uniform1f(uCabinetReady,0);
+const cabinetImage=new Image();
+cabinetImage.onload=()=>{
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,cabinetTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cabinetImage);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uCabinetReady,1.);
+  if(loaded)draw();
+};
+cabinetImage.onerror=()=>console.error('Midnight Room: cabinet unavailable');
+cabinetImage.src='display-cabinet.webp';
 })();

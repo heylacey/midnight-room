@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1320">
 <title>Midnight Room</title>
-<link rel="stylesheet" href="room.css?v=13">
+<link rel="stylesheet" href="room.css?v=14">
 </head>
 <body>
 <main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait for a close-up or the lamp shade to switch it on and off." tabindex="0">
@@ -14,6 +14,7 @@
     <div class="fallback-floor"></div>
     <div class="fallback-ceiling"></div>
     <div class="fallback-lamp-glow"></div>
+    <img class="fallback-cabinet" src="display-cabinet.webp" alt="">
     <img id="fallback-lamp" src="lamp-off.webp" alt="">
   </div>
   <canvas id="view" aria-hidden="true"></canvas>
@@ -24,6 +25,6 @@
   <img id="viewer-image" alt="Custom framed Wonderland illustration of a woman and her cat in a moonlit garden">
   <button id="close-viewer" type="button" aria-label="Close artwork close-up">×</button>
 </dialog>
-<script src="room.js?v=13"></script>
+<script src="room.js?v=14"></script>
 </body>
 </html>
