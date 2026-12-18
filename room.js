@@ -117,7 +117,7 @@ void main(){
   } else {
     // Uniform wallpaper scale on all vertical faces, including in the corners.
     vec2 texel=abs(n.x)>.5?vec2(-p.z,p.y):vec2(p.x,p.y);
-    vec2 uv=vec2(texel.x/1.4+.13,1.-texel.y/1.4875+.05);
+    vec2 uv=vec2(texel.x/.9+.13,1.-texel.y/.95625+.05);
     c=texture(uWallpaper,uv).rgb;
     c*=vec3(1.15,1.12,1.10);
     // Baseboard follows the room perimeter and is flush with the floor.
