@@ -16,14 +16,14 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 
 .fallback-art{position:absolute;left:16.25%;top:43%;width:17.66%;height:auto;transform:translate(-50%,-50%);object-fit:contain;filter:drop-shadow(2px 5px 5px #0009);pointer-events:none}
 
-#fallback-lamp{position:absolute;left:84.5%;bottom:15%;height:47%;width:auto;transform:translateX(-50%);filter:drop-shadow(2px 3px 3px #0007);pointer-events:none}
-.fallback-lamp-glow{position:absolute;left:70%;top:25%;width:30%;height:58%;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at 50% 35%,#eeb66d50,transparent 65%);pointer-events:none}
+#fallback-lamp{position:absolute;left:9.5%;bottom:15%;height:min(47%,56vw);width:auto;transform:translateX(-50%);filter:drop-shadow(2px 3px 3px #0007);pointer-events:none}
+.fallback-lamp-glow{position:absolute;left:0;top:25%;width:30%;height:58%;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at 50% 35%,#eeb66d50,transparent 65%);pointer-events:none}
 #room.lamp-lit .fallback-lamp-glow{opacity:1}
 .scene-control{position:absolute;z-index:2;padding:0;background:transparent;border:0;cursor:pointer;touch-action:manipulation;outline:none;-webkit-tap-highlight-color:transparent;border-radius:2px}
 .scene-control:focus-visible{outline:2px solid #ffe4a8;outline-offset:4px}
 .scene-control[hidden]{display:none}
 #art-action{left:23%;top:41.24%;width:14.13%;aspect-ratio:824/1000;transform:translate(-50%,-50%)}
-#lamp-action{left:84.5%;top:38%;width:14.2vh;height:13.5%;transform:translateX(-50%)}
+#lamp-action{left:9.5%;bottom:calc(15% + min(33.605%,40.04vw));width:min(14.2vh,17vw);height:min(13.395%,15.96vw);transform:translateX(-50%)}
 #room.ready .scene-control{transform:none;aspect-ratio:auto}
 #art-viewer{position:fixed;inset:0;margin:0;padding:12px;border:0;width:100%;height:100%;max-width:none;max-height:none;background:radial-gradient(ellipse at center,#191817,#08090b 75%);overflow:hidden;color:#f8e5c1}
 #art-viewer[open]{display:flex;align-items:center;justify-content:center}

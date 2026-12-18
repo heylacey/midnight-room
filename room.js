@@ -56,7 +56,7 @@ const vec2 ART_CENTER=vec2(-2.60,1.9175);
 const vec2 ART_SIZE=vec2(1.36,1.651);
 const float ART_FRONT=-4.115;
 // A fixed, floor-anchored cutout facing the stationary camera position.
-const vec3 LAMP_BASE=vec3(3.03,.002,-3.48);
+const vec3 LAMP_BASE=vec3(-3.34,.002,-3.54);
 const vec2 LAMP_SIZE=vec2(.625,2.06);
 
 
@@ -276,7 +276,7 @@ void main(){
       }
     }
   }
-  // Perspective-correct lamp sprite, situated in the right rear corner.
+  // Perspective-correct lamp sprite, situated in the left rear corner.
   // The viewer rotates around one fixed camera position, so the plane's
   // orientation is stable and the base never slides or floats.
   if(uLampReady>.5){
@@ -372,7 +372,7 @@ let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=n
 onLampChange=()=>{if(reduced.matches)lampLevel=lampWanted?1:0;schedule();};
 // Project the world-space hit regions through exactly the same camera as
 // the renderer. Transparent, accessible buttons track their objects.
-const camera=[0,1.57,1.25],lampBase=[3.03,.002,-3.48],lampWidth=.625,lampHeight=2.06;
+const camera=[0,1.57,1.25],lampBase=[-3.34,.002,-3.54],lampWidth=.625,lampHeight=2.06;
 const lampNorm=Math.hypot(-lampBase[0],camera[2]-lampBase[2]);
 const lampRight=[(camera[2]-lampBase[2])/lampNorm,0,lampBase[0]/lampNorm];
 function projectPoint(point,r){
