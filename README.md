@@ -5,7 +5,7 @@ A fullscreen, zero-dependency, interactive 3D interior created for Lacey Daisy. 
 - **Desktop:** Move the pointer toward any edge to look around. Leave the room to return to center.
 - **Mobile:** Drag the room to look around.
 - **Keyboard:** Focus the room, then use arrow keys. Home or Escape recenters the view.
-- The wallpaper, TV, floor, ceiling, and baseboards are separate rendered surfaces. There are no other objects or visible controls.
+- The wallpaper, TV, floor, ceiling, and baseboards are separate rendered surfaces. Warm micro fairy lights drape around the whole ceiling perimeter, with soft amber wall and ceiling glow. There are no other objects or visible controls.
 
 ## Edit / redeploy
 

@@ -56,6 +56,31 @@ float boxEntry(vec3 ro,vec3 rd,vec3 lo,vec3 hi,out vec3 n){
   else n.z=-sign(rd.z);
   return (end>=max(t,0.) && t>0.)?t:1e6;
 }
+// Slender copper wire, gently draped between ceiling-level anchors.
+float fairyHeight(float phase){
+  return ROOM_MAX.y-.055-.115*sin(3.14159265*fract(phase));
+}
+vec3 fairyLights(vec3 wallColor, vec2 wall, float wallWidth){
+  float spanCount=floor(wallWidth/.85+.5);
+  float phase=wall.x/wallWidth*spanCount;
+  float wireY=fairyHeight(phase);
+  float pixel=clamp(length(fwidth(wall))*.55,.001,.012);
+  float wire=1.-smoothstep(.0025,.0025+pixel,abs(wall.y-wireY));
+  // Six warm microbulbs per swag, with a tiny amber halo on the paper.
+  float bulbPhase=floor(phase*6.+.5)/6.;
+  float bulbX=bulbPhase*wallWidth/spanCount;
+  vec2 delta=wall-vec2(bulbX,fairyHeight(bulbPhase)-.008);
+  float d=length(delta*vec2(1.,.8));
+  float halo=exp(-d*d/.0036);
+  float glow=exp(-d*d/.00036);
+  float core=1.-smoothstep(.010,.010+pixel,d);
+  float sparkle=1.-smoothstep(.003,.003+pixel,d);
+  vec3 c=mix(wallColor,vec3(.19,.115,.055),wire*.8);
+  c+=vec3(.105,.054,.014)*halo+vec3(.24,.12,.035)*glow;
+  c=mix(c,vec3(1.,.81,.40),core);
+  c=mix(c,vec3(1.,.98,.86),sparkle);
+  return c;
+}
 float rectDistance(vec2 p,vec2 halfSize){
   vec2 q=abs(p)-halfSize;
   return length(max(q,0.))+min(max(q.x,q.y),0.);
@@ -117,6 +142,17 @@ void main(){
   if(ceilingSurface) illumination=.64+.15*exp(-.09*dot(p.xz,p.xz));
   if(floorSurface) illumination+=.08;
   c*=illumination*vec3(1.04,1.01,.98);
+
+  // Lights hug all four walls, including corners, and move with the camera.
+  if(!floorSurface&&!ceilingSurface){
+    float width=abs(n.x)>.5?ROOM_MAX.z-ROOM_MIN.z:ROOM_MAX.x-ROOM_MIN.x;
+    float along=abs(n.x)>.5?p.z-ROOM_MIN.z:p.x-ROOM_MIN.x;
+    c=fairyLights(c,vec2(along,p.y),width);
+  }
+  if(ceilingSurface){
+    float wallGap=min(min(p.x-ROOM_MIN.x,ROOM_MAX.x-p.x),min(p.z-ROOM_MIN.z,ROOM_MAX.z-p.z));
+    c+=vec3(.105,.050,.010)*exp(-wallGap*wallGap/.075);
+  }
 
   // A thin actual 3-D mounted television, rather than a sticker on the wall.
   vec3 tvn;
