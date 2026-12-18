@@ -5,6 +5,29 @@
 'use strict';
 const room = document.getElementById('room');
 const canvas = document.getElementById('view');
+const artButton=document.getElementById('art-action');
+const lampButton=document.getElementById('lamp-action');
+const lampFallback=document.getElementById('fallback-lamp');
+const viewer=document.getElementById('art-viewer');
+const viewerImage=document.getElementById('viewer-image');
+const closeViewer=document.getElementById('close-viewer');
+let lampWanted=false,onLampChange=()=>{};
+function toggleLamp(){
+  lampWanted=!lampWanted;
+  lampButton.setAttribute('aria-pressed',String(lampWanted));
+  lampButton.setAttribute('aria-label',lampWanted?'Turn floor lamp off':'Turn floor lamp on');
+  lampFallback.src=lampWanted?'lamp-on.webp':'lamp-off.webp';
+  room.classList.toggle('lamp-lit',lampWanted);
+  onLampChange();
+}
+lampButton.addEventListener('click',toggleLamp);
+artButton.addEventListener('click',()=>{
+  if(!viewerImage.getAttribute('src'))viewerImage.src='framed-wonderland-detail.webp';
+  if(!viewer.open){viewer.showModal();closeViewer.focus();}
+});
+closeViewer.addEventListener('click',()=>viewer.close());
+viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
+viewer.addEventListener('close',()=>artButton.focus({preventScroll:true}));
 const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' });
 if (!gl) return;
 const vs = `#version 300 es
@@ -18,6 +41,10 @@ uniform vec2 uLook;
 uniform sampler2D uWallpaper;
 uniform sampler2D uArt;
 uniform float uArtReady;
+uniform sampler2D uLampOff;
+uniform sampler2D uLampOn;
+uniform float uLampReady;
+uniform float uLampLevel;
 out vec4 outColor;
 
 const vec3 ROOM_MIN=vec3(-3.85,0.,-4.20);
@@ -28,6 +55,9 @@ const vec3 TV_MAX=vec3(1.35,2.685,-4.065);
 const vec2 ART_CENTER=vec2(-2.60,1.9175);
 const vec2 ART_SIZE=vec2(1.36,1.651);
 const float ART_FRONT=-4.115;
+// A fixed, floor-anchored cutout facing the stationary camera position.
+const vec3 LAMP_BASE=vec3(3.03,.002,-3.48);
+const vec2 LAMP_SIZE=vec2(.625,2.06);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -135,6 +165,12 @@ void main(){
     c=oak(p.xz);
     float wallDistance=min(min(p.x-ROOM_MIN.x,ROOM_MAX.x-p.x),min(p.z-ROOM_MIN.z,ROOM_MAX.z-p.z));
     c*=.74+.26*smoothstep(.0,.5,wallDistance);
+    // Contact shadow under the brass foot keeps it firmly on the oak.
+    if(uLampReady>.5){
+      vec2 baseDelta=(p.xz-LAMP_BASE.xz)/vec2(.27,.22);
+      c*=1.-.53*exp(-dot(baseDelta,baseDelta)*2.);
+      c*=1.-.12*exp(-dot(baseDelta,baseDelta)*.32);
+    }
   } else if(ceilingSurface){
     c=ceilingFinish(p.xz);
   } else {
@@ -170,6 +206,21 @@ void main(){
   if(floorSurface) illumination+=.08;
   c*=illumination*vec3(1.04,1.01,.98);
 
+  // A local warm, attenuated light source turns on with the shade;
+  // nearby walls and floor receive the light, not the entire room.
+  if(uLampReady>.5 && uLampLevel>.001){
+    vec3 ll=LAMP_BASE+vec3(0.,1.79,0.)-p;
+    float d2=dot(ll,ll);
+    float incidence=max(dot(n,normalize(ll)),0.);
+    float warm=uLampLevel*exp(-d2*.62)*(.25+.75*incidence);
+    c*=1.+warm*vec3(.83,.43,.13);
+    c+=warm*vec3(.195,.095,.022);
+    if(floorSurface){
+      vec2 delta=p.xz-LAMP_BASE.xz;
+      float pool=uLampLevel*exp(-dot(delta,delta)*.8);
+      c+=pool*vec3(.12,.055,.012);
+    }
+  }
   // Lights hug all four walls, including corners, and move with the camera.
   if(!floorSurface&&!ceilingSurface){
     float width=abs(n.x)>.5?ROOM_MAX.z-ROOM_MIN.z:ROOM_MAX.x-ROOM_MIN.x;
@@ -225,6 +276,29 @@ void main(){
       }
     }
   }
+  // Perspective-correct lamp sprite, situated in the right rear corner.
+  // The viewer rotates around one fixed camera position, so the plane's
+  // orientation is stable and the base never slides or floats.
+  if(uLampReady>.5){
+    vec3 lampNormal=normalize(vec3(ro.x-LAMP_BASE.x,0.,ro.z-LAMP_BASE.z));
+    vec3 lampRight=vec3(lampNormal.z,0.,-lampNormal.x);
+    float denom=dot(rd,lampNormal);
+    if(denom<-.0001){
+      float lampT=dot(LAMP_BASE-ro,lampNormal)/denom;
+      vec3 h=ro+rd*lampT-LAMP_BASE;
+      vec2 xy=vec2(dot(h,lampRight),h.y);
+      if(lampT>0. && lampT<t && lampT<tvt){
+        float halo=exp(-pow(xy.x/.40,2.)-pow((xy.y-1.77)/.29,2.));
+        c+=uLampLevel*halo*vec3(.10,.046,.012);
+        vec2 uv=vec2(xy.x/LAMP_SIZE.x+.5,1.-xy.y/LAMP_SIZE.y);
+        if(all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
+          vec4 off=texture(uLampOff,uv),on=texture(uLampOn,uv);
+          vec4 lamp=mix(off,on,uLampLevel);
+          c=mix(c,lamp.rgb*mix(vec3(.92,.89,.85),vec3(1.02,1.,.96),uLampLevel),lamp.a);
+        }
+      }
+    }
+  }
   float vignette=1.-.12*dot(screen*.75,screen*.75);
   c*=vignette;
   outColor=vec4(clamp(c,0.,1.),1.);
@@ -262,12 +336,81 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.generateMipmap(gl.TEXTURE_2D);
 gl.uniform1i(gl.getUniformLocation(program,'uArt'),1);
 const uArtReady=gl.getUniformLocation(program,'uArtReady');
 gl.uniform1f(uArtReady,0);
+const uLampReady=gl.getUniformLocation(program,'uLampReady');
+const uLampLevel=gl.getUniformLocation(program,'uLampLevel');
+gl.uniform1f(uLampReady,0);gl.uniform1f(uLampLevel,0);
+let lampTexturesLoaded=0,artLoaded=false;
+function loadLampTexture(unit,uniformName,src){
+  const tex=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.uniform1i(gl.getUniformLocation(program,uniformName),unit);
+  const img=new Image();
+  img.onload=()=>{
+    gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+    gl.generateMipmap(gl.TEXTURE_2D);lampTexturesLoaded++;
+    if(lampTexturesLoaded===2){gl.uniform1f(uLampReady,1.);if(loaded)draw();}
+  };
+  img.onerror=()=>console.error('Midnight Room: lamp texture unavailable',src);
+  img.src=src;
+}
+loadLampTexture(2,'uLampOff','lamp-off.webp');
+loadLampTexture(3,'uLampOn','lamp-on.webp');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
-let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=null,dirty=true;
+let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=null,dirty=true,lampLevel=lampWanted?1:0;
+onLampChange=()=>{if(reduced.matches)lampLevel=lampWanted?1:0;schedule();};
+// Project the world-space hit regions through exactly the same camera as
+// the renderer. Transparent, accessible buttons track their objects.
+const camera=[0,1.57,1.25],lampBase=[3.03,.002,-3.48],lampWidth=.625,lampHeight=2.06;
+const lampNorm=Math.hypot(-lampBase[0],camera[2]-lampBase[2]);
+const lampRight=[(camera[2]-lampBase[2])/lampNorm,0,lampBase[0]/lampNorm];
+function projectPoint(point,r){
+  const v=point.map((val,i)=>val-camera[i]);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const f=[sy*cp,sp,-cy*cp],right=[cy,0,sy],up=[-sy*sp,cp,cy*sp];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const depth=dot(v,f),aspect=r.width/r.height,ty=clamp(.79/aspect,.36,.64);
+  if(depth<=0)return null;
+  return [(dot(v,right)/depth/(ty*aspect)+1)*r.width*.5,
+          (1-dot(v,up)/depth/ty)*r.height*.5];
+}
+function placeControl(button,points,r,ready){
+  if(!ready){button.hidden=true;return;}
+  const ps=points.map(p=>projectPoint(p,r));
+  if(ps.some(p=>!p)){button.hidden=true;return;}
+  const left=Math.min(...ps.map(p=>p[0])),right=Math.max(...ps.map(p=>p[0]));
+  const top=Math.min(...ps.map(p=>p[1])),bottom=Math.max(...ps.map(p=>p[1]));
+  if(right<0||left>r.width||bottom<0||top>r.height){button.hidden=true;return;}
+  button.hidden=false;
+  Object.assign(button.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
+}
+function updateControls(){
+  const r=room.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const artCorners=[];
+  for(const x of [-2.60-.68,-2.60+.68])for(const y of [1.9175-.8255,1.9175+.8255])artCorners.push([x,y,-4.115]);
+  placeControl(artButton,artCorners,r,artLoaded);
+  const shadeCorners=[];
+  for(const x of [-lampWidth*.5,lampWidth*.5])for(const y of [lampHeight*.715,lampHeight]){
+    shadeCorners.push([lampBase[0]+lampRight[0]*x,lampBase[1]+y,lampBase[2]+lampRight[2]*x]);
+  }
+  placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2);
+}
+for(const button of [artButton,lampButton]){
+  button.addEventListener('pointerenter',()=>{targetYaw=yaw;targetPitch=pitch;});
+}
+
 function size(){
   const r=room.getBoundingClientRect();
   // Bound pixel cost on high-DPI phones and large Wix embeds.
@@ -277,22 +420,28 @@ function size(){
   gl.viewport(0,0,w,h);
 }
 function draw(){
-  size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);
-  gl.drawArrays(gl.TRIANGLES,0,3);dirty=false;
+  size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform1f(uLampLevel,lampLevel);
+  gl.drawArrays(gl.TRIANGLES,0,3);dirty=false;updateControls();
 }
 function frame(time){
   raf=0;if(!loaded)return;
   const dt=lastTime?Math.min((time-lastTime)/1000,.06):.016;lastTime=time;
   const ease=reduced.matches?1:1-Math.exp(-dt*9);
   yaw+=(targetYaw-yaw)*ease;pitch+=(targetPitch-pitch)*ease;
-  const moving=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)>.00015;
-  if(!moving){yaw=targetYaw;pitch=targetPitch;}
+  const lightTarget=lampWanted?1:0;
+  lampLevel+=(lightTarget-lampLevel)*(reduced.matches?1:1-Math.exp(-dt*14));
+  const cameraMoving=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)>.00015;
+  const lightMoving=Math.abs(lightTarget-lampLevel)>.001;
+  if(!cameraMoving){yaw=targetYaw;pitch=targetPitch;}
+  if(!lightMoving)lampLevel=lightTarget;
+  const moving=cameraMoving||lightMoving;
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
 function setLook(x,y){targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
 function center(){setLook(0,0);}
 room.addEventListener('pointermove',e=>{
+  if(viewer.open||e.target.closest?.('.scene-control'))return;
   const r=room.getBoundingClientRect();
   if(e.pointerType==='touch'||drag){
     if(!drag||drag.id!==e.pointerId)return;
@@ -300,14 +449,16 @@ room.addEventListener('pointermove',e=>{
   } else if(!reduced.matches){setLook(((e.clientX-r.left)/r.width*2-1)*.37,(1-(e.clientY-r.top)/r.height*2)*.22);}
 });
 room.addEventListener('pointerdown',e=>{
+  if(viewer.open||e.target.closest?.('.scene-control'))return;
   if(e.pointerType==='touch'||e.pointerType==='pen'){
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:targetYaw,pitch:targetPitch};
     room.setPointerCapture(e.pointerId);
   }
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture'])room.addEventListener(type,()=>{drag=null;});
-room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag)center();});
+room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!viewer.open)center();});
 room.addEventListener('keydown',e=>{
+  if(viewer.open)return;
   const step=.09;
   switch(e.key){
     case 'ArrowLeft':setLook(targetYaw-step,targetPitch);break;
@@ -327,7 +478,7 @@ image.onload=()=>{
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   gl.generateMipmap(gl.TEXTURE_2D);
-  loaded=true;draw();room.classList.add('ready');
+  loaded=true;lampLevel=lampWanted?1:0;draw();room.classList.add('ready');
 };
 image.onerror=()=>console.error('Midnight Room: wallpaper unavailable');
 image.src='royal-damask.webp';
@@ -335,7 +486,7 @@ const artImage=new Image();
 artImage.onload=()=>{
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,artTexture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,artImage);
-  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uArtReady,1.);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uArtReady,1.);artLoaded=true;
   if(loaded)draw();
 };
 artImage.onerror=()=>console.error('Midnight Room: framed art unavailable');
