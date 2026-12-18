@@ -45,6 +45,49 @@ vec3 oak(vec2 pos){
   c*=1.-edge*.34;
   return c;
 }
+// Midnight-blue lacquered coffers, hand-gilded mouldings and small floral rosettes.
+float trimBand(float distanceFromEdge,float center,float halfWidth,float aa){
+  return 1.-smoothstep(halfWidth,halfWidth+aa,abs(distanceFromEdge-center));
+}
+vec3 ceilingFinish(vec2 pos){
+  vec2 lo=ROOM_MIN.xz,hi=ROOM_MAX.xz;
+  vec2 wallDist=min(pos-lo,hi-pos);
+  float border=min(wallDist.x,wallDist.y);
+  float aa=clamp(length(fwidth(pos))*.55,.001,.018);
+  vec3 navy=vec3(.094,.155,.196);
+  vec3 brass=vec3(.62,.435,.245);
+  vec2 inset=vec2(.24);
+  vec2 panelSize=(hi-lo-2.*inset)/vec2(4.,4.);
+  vec2 panel=fract((pos-lo-inset)/panelSize);
+  vec2 edge=min(panel,1.-panel)*panelSize;
+  float e=min(edge.x,edge.y);
+  float grain=noise(pos*42.);
+  float plaster=noise(pos*2.5);
+  vec3 c=navy*(.95+.08*plaster+.028*grain);
+  // Raised rails and sloping inner edges suggest traditional boxed coffers.
+  c=mix(vec3(.052,.090,.122),c,smoothstep(.045,.18,e));
+  c+=vec3(.065,.080,.087)*exp(-pow((e-.075)/.033,2.));
+  c*=.82+.18*smoothstep(.10,.22,e);
+  float rim=trimBand(e,.105,.011,aa);
+  float inner=trimBand(e,.153,.0045,aa);
+  c=mix(c,brass*(.76+.24*grain),rim);
+  c=mix(c,brass*.73,inner*.85);
+  // Delicate daisy-shaped gilt ornaments inside the panels.
+  vec2 q=(panel-.5)*panelSize;
+  float r=length(q),theta=atan(q.y,q.x);
+  float petals=.112+.046*cos(theta*8.);
+  float motif=trimBand(r,petals,.0045,aa);
+  motif=max(motif,trimBand(r,.175,.0035,aa)*.75);
+  motif=max(motif,1.-smoothstep(.025,.025+aa,r));
+  c=mix(c,brass*.87,motif*.78);
+  // A continuous double-stripe cornice frames all the coffers.
+  vec3 cornice=vec3(.064,.105,.137);
+  cornice+=vec3(.052,.067,.073)*exp(-pow((border-.132)/.048,2.));
+  cornice=mix(cornice,brass*.92,trimBand(border,.074,.012,aa));
+  cornice=mix(cornice,brass*.74,trimBand(border,.205,.007,aa));
+  c=mix(cornice,c,smoothstep(.232,.247,border));
+  return c;
+}
 float boxEntry(vec3 ro,vec3 rd,vec3 lo,vec3 hi,out vec3 n){
   vec3 a=(lo-ro)/rd,b=(hi-ro)/rd;
   vec3 p=min(a,b),q=max(a,b);
@@ -114,7 +157,7 @@ void main(){
     float wallDistance=min(min(p.x-ROOM_MIN.x,ROOM_MAX.x-p.x),min(p.z-ROOM_MIN.z,ROOM_MAX.z-p.z));
     c*=.74+.26*smoothstep(.0,.5,wallDistance);
   } else if(ceilingSurface){
-    c=vec3(.47,.455,.425);
+    c=ceilingFinish(p.xz);
   } else {
     // Uniform wallpaper scale on all vertical faces, including in the corners.
     vec2 texel=abs(n.x)>.5?vec2(-p.z,p.y):vec2(p.x,p.y);
@@ -140,7 +183,7 @@ void main(){
   vec3 l=light-p;
   float diffuse=max(dot(n,normalize(l)),0.);
   float illumination=.78+.56*diffuse/(1.+.055*dot(l,l));
-  if(ceilingSurface) illumination=.64+.15*exp(-.09*dot(p.xz,p.xz));
+  if(ceilingSurface) illumination=.81+.13*exp(-.09*dot(p.xz,p.xz));
   if(floorSurface) illumination+=.08;
   c*=illumination*vec3(1.04,1.01,.98);
 
