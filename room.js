@@ -12,6 +12,26 @@ const fallback=document.querySelector('.fallback');
 const fallbackArt=document.querySelector('.fallback-art');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let lampWanted=false,onLampChange=()=>{},artFocused=false;
+const fallbackDog=document.querySelector('.fallback-dog');
+let dogFrame=0,dreamTimer=0,dreamStep=0,onDogChange=()=>{};
+// A nap with an occasional lively burst of dreaming, always returning to sleep.
+// Times deliberately vary: don't march the frames mechanically like a walk cycle.
+const DREAM_SEQUENCE=[[0,2250],[1,280],[2,210],[3,240],[2,170],[4,280],[5,450],[0,1100]];
+function paintDogFrame(frame){
+  dogFrame=frame;
+  fallbackDog.style.backgroundPosition=(frame%3)*50+'% '+Math.floor(frame/3)*100+'%';
+  onDogChange();
+}
+function dreamTick(){
+  clearTimeout(dreamTimer);
+  if(reduced.matches){paintDogFrame(0);return;}
+  const [frame,hold]=DREAM_SEQUENCE[dreamStep];
+  paintDogFrame(frame);
+  dreamStep=(dreamStep+1)%DREAM_SEQUENCE.length;
+  dreamTimer=setTimeout(dreamTick,hold);
+}
+reduced.addEventListener('change',()=>{dreamStep=0;dreamTick();});
+dreamTick();
 function setArtFocus(value){
   artFocused=value;
   room.classList.toggle('art-focused',value);
@@ -72,6 +92,9 @@ uniform float uLampReady;
 uniform float uLampLevel;
 uniform sampler2D uCabinet;
 uniform float uCabinetReady;
+uniform sampler2D uDogAtlas;
+uniform float uDogReady;
+uniform float uDogFrame;
 out vec4 outColor;
 
 const vec3 ROOM_MIN=vec3(-3.85,0.,-4.20);
@@ -89,6 +112,12 @@ const vec2 LAMP_SIZE=vec2(.625,2.06);
 // Its transparent front artwork is anchored parallel to the rear wall.
 const vec3 CABINET_BASE=vec3(2.60,.002,-3.76);
 const vec2 CABINET_SIZE=vec2(1.203,2.75);
+// Adom is a floor-anchored photo sprite. The plane leans back to match the
+// photographed, gently elevated view of the rug; the front edge touches oak.
+const vec3 DOG_BASE=vec3(0.,.007,-1.98);
+const vec2 DOG_SIZE=vec2(1.72,.96);
+const vec3 DOG_UP=vec3(0.,.62,-.7846018);
+const vec3 DOG_NORMAL=vec3(0.,.7846018,.62);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -201,6 +230,12 @@ void main(){
       vec2 baseDelta=(p.xz-LAMP_BASE.xz)/vec2(.27,.22);
       c*=1.-.53*exp(-dot(baseDelta,baseDelta)*2.);
       c*=1.-.12*exp(-dot(baseDelta,baseDelta)*.32);
+    }
+    // The oval rug casts a broad, soft contact shadow onto the floor.
+    if(uDogReady>.5){
+      vec2 dogDelta=(p.xz-vec2(DOG_BASE.x,DOG_BASE.z-.49))/vec2(.84,.56);
+      float rugShadow=1.-smoothstep(.68,1.35,length(dogDelta));
+      c*=1.-.32*rugShadow;
     }
     // Soft contact occlusion under the feet and cabinet body.
     if(uCabinetReady>.5){
@@ -357,6 +392,23 @@ void main(){
       }
     }
   }
+  // Adom remains in the room during camera movement. Only his atlas frame
+  // changes; the rug stays in the same world-space position and orientation.
+  if(uDogReady>.5){
+    float denom=dot(rd,DOG_NORMAL);
+    if(denom<-.0001){
+      float dogT=dot(DOG_BASE-ro,DOG_NORMAL)/denom;
+      vec3 h=ro+rd*dogT-DOG_BASE;
+      vec2 xy=vec2(h.x,dot(h,DOG_UP));
+      vec2 uv=vec2(xy.x/DOG_SIZE.x+.5,1.-xy.y/DOG_SIZE.y);
+      if(dogT>0. && dogT<t && dogT<tvt &&
+          all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
+        vec2 tile=vec2(mod(uDogFrame,3.),floor(uDogFrame/3.));
+        vec4 dog=texture(uDogAtlas,(tile+uv)/vec2(3.,2.));
+        c=mix(c,dog.rgb*vec3(.97,.94,.90),dog.a);
+      }
+    }
+  }
   float vignette=1.-.12*dot(screen*.75,screen*.75);
   c*=vignette;
   outColor=vec4(clamp(c,0.,1.),1.);
@@ -504,7 +556,7 @@ function size(){
   gl.viewport(0,0,w,h);
 }
 function draw(){
-  size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform3fv(uCamera,camera);gl.uniform1f(uLampLevel,lampLevel);
+  size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform3fv(uCamera,camera);gl.uniform1f(uLampLevel,lampLevel);gl.uniform1f(uDogFrame,dogFrame);
   gl.drawArrays(gl.TRIANGLES,0,3);dirty=false;updateControls();
 }
 function frame(time){
@@ -615,4 +667,26 @@ cabinetImage.onload=()=>{
 };
 cabinetImage.onerror=()=>console.error('Midnight Room: cabinet unavailable');
 cabinetImage.src='display-cabinet.webp';
+// One compact texture atlas contains six synchronized sleeping poses.
+const dogTexture=gl.createTexture(),uDogReady=gl.getUniformLocation(program,'uDogReady'),uDogFrame=gl.getUniformLocation(program,'uDogFrame');
+gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,dogTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.uniform1i(gl.getUniformLocation(program,'uDogAtlas'),5);gl.uniform1f(uDogReady,0);gl.uniform1f(uDogFrame,dogFrame);
+let dogLoaded=false;
+onDogChange=()=>{if(dogLoaded&&loaded&&!document.hidden)schedule();};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded)schedule();});
+const dogImage=new Image();
+dogImage.onload=()=>{
+  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,dogTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dogImage);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uDogReady,1.);
+  dogLoaded=true;if(loaded)draw();
+};
+dogImage.onerror=()=>console.error('Midnight Room: Adom atlas unavailable');
+dogImage.src='adom-dream.webp';
 })();
