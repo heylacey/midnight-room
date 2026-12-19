@@ -18,7 +18,6 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 
 .fallback-cabinet{position:absolute;left:83%;bottom:17%;height:min(60%,36vw);width:auto;transform:translateX(-50%);filter:drop-shadow(4px 6px 6px #0009);pointer-events:none}
 #fallback-lamp{position:absolute;left:9.5%;bottom:15%;height:min(47%,56vw);width:auto;transform:translateX(-50%);filter:drop-shadow(2px 3px 3px #0007);pointer-events:none}
-.fallback-dog{position:absolute;left:50%;bottom:4%;width:min(34%,54vh);aspect-ratio:1.792;background:url(adom-dream.webp) 0 0 / 300% 200% no-repeat;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 6px 7px #0006)}
 .fallback-lamp-glow{position:absolute;left:0;top:25%;width:30%;height:58%;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at 50% 35%,#eeb66d50,transparent 65%);pointer-events:none}
 #room.lamp-lit .fallback-lamp-glow{opacity:1}
 .scene-control{position:absolute;z-index:2;padding:0;background:transparent;border:0;cursor:pointer;touch-action:manipulation;outline:none;-webkit-tap-highlight-color:transparent;border-radius:2px}
