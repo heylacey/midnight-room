@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1320">
 <title>Midnight Room</title>
-<link rel="stylesheet" href="room.css?v=14">
+<link rel="stylesheet" href="room.css?v=16">
 </head>
 <body>
-<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait for a close-up or the lamp shade to switch it on and off." tabindex="0">
+<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off." tabindex="0">
   <div class="fallback" aria-hidden="true">
-    <div class="fallback-wall"><img class="fallback-art" src="framed-wonderland.webp" alt=""><div class="fallback-tv"></div></div>
+    <div class="fallback-wall"><img class="fallback-art" src="framed-wonderland-detail.webp" alt=""><div class="fallback-tv"></div></div>
     <div class="fallback-floor"></div>
     <div class="fallback-ceiling"></div>
     <div class="fallback-lamp-glow"></div>
@@ -18,13 +18,9 @@
     <img id="fallback-lamp" src="lamp-off.webp" alt="">
   </div>
   <canvas id="view" aria-hidden="true"></canvas>
-  <button id="art-action" class="scene-control" type="button" aria-label="View framed Wonderland artwork full page"></button>
+  <button id="art-action" class="scene-control" type="button" aria-label="Walk closer to the framed Wonderland artwork" aria-pressed="false"></button>
   <button id="lamp-action" class="scene-control" type="button" aria-label="Turn floor lamp on" aria-pressed="false"></button>
 </main>
-<dialog id="art-viewer" aria-label="Framed Wonderland artwork">
-  <img id="viewer-image" alt="Custom framed Wonderland illustration of a woman and her cat in a moonlit garden">
-  <button id="close-viewer" type="button" aria-label="Close artwork close-up">×</button>
-</dialog>
-<script src="room.js?v=15"></script>
+<script src="room.js?v=16"></script>
 </body>
 </html>

@@ -26,11 +26,9 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 #art-action{left:23%;top:41.24%;width:14.13%;aspect-ratio:824/1000;transform:translate(-50%,-50%)}
 #lamp-action{left:9.5%;bottom:calc(15% + min(33.605%,40.04vw));width:min(14.2vh,17vw);height:min(13.395%,15.96vw);transform:translateX(-50%)}
 #room.ready .scene-control{transform:none;aspect-ratio:auto}
-#art-viewer{position:fixed;inset:0;margin:0;padding:12px;border:0;width:100%;height:100%;max-width:none;max-height:none;background:radial-gradient(ellipse at center,#191817,#08090b 75%);overflow:hidden;color:#f8e5c1}
-#art-viewer[open]{display:flex;align-items:center;justify-content:center}
-#art-viewer::backdrop{background:#090b0e}
-#viewer-image{display:block;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 8px 25px #000c)}
-#close-viewer{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:44px;height:44px;display:grid;place-items:center;border:1px solid #b69b6a99;border-radius:50%;background:#0b121be6;color:#ffebce;font:32px/1 system-ui;cursor:pointer;box-shadow:0 2px 12px #0006}
-#close-viewer:hover,#close-viewer:focus-visible{background:#372a1b;outline:2px solid #ffe4a8;outline-offset:3px}
-@media(max-width:600px){#art-viewer{padding:8px}#close-viewer{width:40px;height:40px;right:8px;top:8px;font-size:28px}}
-@media(prefers-reduced-motion:reduce){#view,.fallback-lamp-glow{transition:none}}
+/* CSS-only approach if WebGL is not available. It keeps the room around the picture. */
+#room:not(.ready) .fallback{transform-origin:0 0;transition:transform 1.75s cubic-bezier(.42,0,.2,1)}
+#room:not(.ready).art-focused .fallback{transform:translate(var(--approach-x,0),var(--approach-y,0)) scale(var(--approach-scale,1))}
+#room:not(.ready).art-focused #art-action{inset:0;transform:none;width:100%;height:100%;aspect-ratio:auto}
+#room:not(.ready).art-focused #lamp-action{display:none}
+@media(prefers-reduced-motion:reduce){#view,.fallback-lamp-glow,#room:not(.ready) .fallback{transition:none}}

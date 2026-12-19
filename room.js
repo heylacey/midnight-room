@@ -8,10 +8,41 @@ const canvas = document.getElementById('view');
 const artButton=document.getElementById('art-action');
 const lampButton=document.getElementById('lamp-action');
 const lampFallback=document.getElementById('fallback-lamp');
-const viewer=document.getElementById('art-viewer');
-const viewerImage=document.getElementById('viewer-image');
-const closeViewer=document.getElementById('close-viewer');
-let lampWanted=false,onLampChange=()=>{};
+const fallback=document.querySelector('.fallback');
+const fallbackArt=document.querySelector('.fallback-art');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+let lampWanted=false,onLampChange=()=>{},artFocused=false;
+function setArtFocus(value){
+  artFocused=value;
+  room.classList.toggle('art-focused',value);
+  artButton.setAttribute('aria-pressed',String(value));
+  artButton.setAttribute('aria-label',value?'Return to the room':'Walk closer to the framed Wonderland artwork');
+}
+// Non-WebGL devices still approach the art in context, rather than opening a modal.
+function resizeFallbackApproach(){
+  if(room.classList.contains('ready'))return;
+  const r=room.getBoundingClientRect();
+  const w=fallbackArt.offsetWidth,h=fallbackArt.offsetHeight;
+  if(!w||!h)return;
+  const scale=Math.min(r.height*.72/h,r.width*.76/w);
+  fallback.style.setProperty('--approach-scale',scale);
+  fallback.style.setProperty('--approach-x',(r.width*.5-r.width*.23*scale)+'px');
+  fallback.style.setProperty('--approach-y',(r.height*.5-r.height*.4124*scale)+'px');
+}
+let onArtChange=()=>{
+  resizeFallbackApproach();
+  setArtFocus(!artFocused);
+};
+artButton.addEventListener('click',()=>onArtChange());
+room.addEventListener('click',e=>{
+  if(artFocused&&!e.target.closest?.('.scene-control'))onArtChange();
+});
+document.addEventListener('keydown',e=>{
+  if(artFocused&&(e.key==='Escape'||e.key==='Home')){
+    e.preventDefault();onArtChange();
+  }
+});
+window.addEventListener('resize',resizeFallbackApproach);
 function toggleLamp(){
   lampWanted=!lampWanted;
   lampButton.setAttribute('aria-pressed',String(lampWanted));
@@ -21,13 +52,6 @@ function toggleLamp(){
   onLampChange();
 }
 lampButton.addEventListener('click',toggleLamp);
-artButton.addEventListener('click',()=>{
-  if(!viewerImage.getAttribute('src'))viewerImage.src='framed-wonderland-detail.webp';
-  if(!viewer.open){viewer.showModal();closeViewer.focus();}
-});
-closeViewer.addEventListener('click',()=>viewer.close());
-viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
-viewer.addEventListener('close',()=>artButton.focus({preventScroll:true}));
 const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' });
 if (!gl) return;
 const vs = `#version 300 es
@@ -38,6 +62,7 @@ const fs = `#version 300 es
 precision highp float;
 uniform vec2 uResolution;
 uniform vec2 uLook;
+uniform vec3 uCamera;
 uniform sampler2D uWallpaper;
 uniform sampler2D uArt;
 uniform float uArtReady;
@@ -150,7 +175,7 @@ void main(){
   // Same room on every screen: landscape frames the two corners, portrait
   // retains a comfortable vertical field of view instead of stretching the scene.
   float tanY=clamp(.79/aspect,.36,.64);
-  vec3 ro=vec3(0.,1.57,1.25);
+  vec3 ro=uCamera;
   float yaw=uLook.x,pitch=uLook.y;
   vec3 forward=vec3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch));
   vec3 right=vec3(cos(yaw),0.,sin(yaw));
@@ -293,7 +318,7 @@ void main(){
     }
   }
   // Perspective-correct, floor-mounted display cabinet to the TV's right.
-  // The camera stays at one location and rotates; the plane never follows the cursor.
+  // The cabinet is fixed in world space, even as the camera walks through the room.
   if(uCabinetReady>.5){
     // Fixed front plane: its horizontal axis is exactly parallel to the
     // wallpapered back wall, so both shelves and feet sit square, not angled.
@@ -310,10 +335,10 @@ void main(){
     }
   }
   // Perspective-correct lamp sprite, situated in the left rear corner.
-  // The viewer rotates around one fixed camera position, so the plane's
-  // orientation is stable and the base never slides or floats.
+  // Keep the cutout fixed at its original orientation during a camera walk.
+  // The shade and projected interaction region stay anchored to the same plane.
   if(uLampReady>.5){
-    vec3 lampNormal=normalize(vec3(ro.x-LAMP_BASE.x,0.,ro.z-LAMP_BASE.z));
+    vec3 lampNormal=normalize(vec3(-LAMP_BASE.x,0.,1.25-LAMP_BASE.z));
     vec3 lampRight=vec3(lampNormal.z,0.,-lampNormal.x);
     float denom=dot(rd,lampNormal);
     if(denom<-.0001){
@@ -354,7 +379,7 @@ gl.useProgram(program);
 const verts=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,verts);
 gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 const a=gl.getAttribLocation(program,'aPosition');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-const uRes=gl.getUniformLocation(program,'uResolution'),uLook=gl.getUniformLocation(program,'uLook');
+const uRes=gl.getUniformLocation(program,'uResolution'),uLook=gl.getUniformLocation(program,'uLook'),uCamera=gl.getUniformLocation(program,'uCamera');
 const texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
 gl.uniform1i(gl.getUniformLocation(program,'uWallpaper'),0);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
@@ -399,15 +424,41 @@ function loadLampTexture(unit,uniformName,src){
 }
 loadLampTexture(2,'uLampOff','lamp-off.webp');
 loadLampTexture(3,'uLampOn','lamp-on.webp');
-const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+const mix=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>t*t*(3-2*t);
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=null,dirty=true,lampLevel=lampWanted?1:0;
 onLampChange=()=>{if(reduced.matches)lampLevel=lampWanted?1:0;schedule();};
 // Project the world-space hit regions through exactly the same camera as
 // the renderer. Transparent, accessible buttons track their objects.
-const camera=[0,1.57,1.25],lampBase=[-3.34,.002,-3.54],lampWidth=.625,lampHeight=2.06;
-const lampNorm=Math.hypot(-lampBase[0],camera[2]-lampBase[2]);
-const lampRight=[(camera[2]-lampBase[2])/lampNorm,0,lampBase[0]/lampNorm];
+const homeCamera=[0,1.57,1.25],artCenter=[-2.60,1.9175,-4.115];
+let camera=homeCamera.slice(),flight=null;
+const lampBase=[-3.34,.002,-3.54],lampWidth=.625,lampHeight=2.06;
+const lampNorm=Math.hypot(-lampBase[0],homeCamera[2]-lampBase[2]);
+const lampRight=[(homeCamera[2]-lampBase[2])/lampNorm,0,lampBase[0]/lampNorm];
+function closeCamera(){
+  const r=room.getBoundingClientRect(),aspect=Math.max(.1,r.width/Math.max(1,r.height));
+  const ty=clamp(.79/aspect,.36,.64);
+  // The frame remains comfortably inside the view, including on narrow phones.
+  // Stop slightly to the right of center to leave the lamp out of its way.
+  const distance=Math.max(1.651/(2*ty*.70),1.36/(2*ty*aspect*.74),1.65);
+  return [artCenter[0]+.24,1.77,Math.min(1.0,artCenter[2]+distance)];
+}
+function aimAtArt(pos){
+  const dx=artCenter[0]-pos[0],dy=artCenter[1]-pos[1],dz=artCenter[2]-pos[2];
+  return [Math.atan2(dx,-dz),Math.atan2(dy,Math.hypot(dx,dz))];
+}
+function startArtFlight(){
+  if(!loaded||!artLoaded)return;
+  if(flight&&!artFocused)return; // already on our way back
+  const approach=!artFocused;
+  setArtFocus(approach);
+  drag=null;
+  flight={approach,start:performance.now(),duration:approach?1750:1550,
+          position:camera.slice(),yaw,pitch};
+  schedule();
+}
+onArtChange=startArtFlight;
 function projectPoint(point,r){
   const v=point.map((val,i)=>val-camera[i]);
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -438,10 +489,10 @@ function updateControls(){
   for(const x of [-lampWidth*.5,lampWidth*.5])for(const y of [lampHeight*.715,lampHeight]){
     shadeCorners.push([lampBase[0]+lampRight[0]*x,lampBase[1]+y,lampBase[2]+lampRight[2]*x]);
   }
-  placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2);
+  placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2&&!artFocused&&!flight);
 }
 for(const button of [artButton,lampButton]){
-  button.addEventListener('pointerenter',()=>{targetYaw=yaw;targetPitch=pitch;});
+  button.addEventListener('pointerenter',()=>{if(!artFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
 function size(){
@@ -453,28 +504,49 @@ function size(){
   gl.viewport(0,0,w,h);
 }
 function draw(){
-  size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform1f(uLampLevel,lampLevel);
+  size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform3fv(uCamera,camera);gl.uniform1f(uLampLevel,lampLevel);
   gl.drawArrays(gl.TRIANGLES,0,3);dirty=false;updateControls();
 }
 function frame(time){
   raf=0;if(!loaded)return;
   const dt=lastTime?Math.min((time-lastTime)/1000,.06):.016;lastTime=time;
-  const ease=reduced.matches?1:1-Math.exp(-dt*9);
-  yaw+=(targetYaw-yaw)*ease;pitch+=(targetPitch-pitch)*ease;
+  let cameraMoving=false;
+  if(flight){
+    const progress=reduced.matches?1:clamp((time-flight.start)/flight.duration,0,1);
+    const travel=smooth(progress);
+    const end=flight.approach?closeCamera():homeCamera;
+    camera=flight.position.map((value,i)=>mix(value,end[i],travel));
+    if(flight.approach){
+      // Turn toward the artwork first, then actually move toward it in the 3D room.
+      const aim=aimAtArt(camera),turn=smooth(clamp(progress/.42,0,1));
+      yaw=mix(flight.yaw,aim[0],turn);pitch=mix(flight.pitch,aim[1],turn);
+    }else{
+      yaw=mix(flight.yaw,0,travel);pitch=mix(flight.pitch,0,travel);
+    }
+    targetYaw=yaw;targetPitch=pitch;
+    if(progress===1){flight=null;}else cameraMoving=true;
+  }else if(artFocused){
+    // Maintain an uncropped close-up after a viewport resize.
+    camera=closeCamera();[yaw,pitch]=aimAtArt(camera);
+    targetYaw=yaw;targetPitch=pitch;
+  }else{
+    const ease=reduced.matches?1:1-Math.exp(-dt*9);
+    yaw+=(targetYaw-yaw)*ease;pitch+=(targetPitch-pitch)*ease;
+    cameraMoving=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)>.00015;
+    if(!cameraMoving){yaw=targetYaw;pitch=targetPitch;}
+  }
   const lightTarget=lampWanted?1:0;
   lampLevel+=(lightTarget-lampLevel)*(reduced.matches?1:1-Math.exp(-dt*14));
-  const cameraMoving=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)>.00015;
   const lightMoving=Math.abs(lightTarget-lampLevel)>.001;
-  if(!cameraMoving){yaw=targetYaw;pitch=targetPitch;}
   if(!lightMoving)lampLevel=lightTarget;
   const moving=cameraMoving||lightMoving;
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
-function setLook(x,y){targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
+function setLook(x,y){if(artFocused||flight)return;targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
 function center(){setLook(0,0);}
 room.addEventListener('pointermove',e=>{
-  if(viewer.open||e.target.closest?.('.scene-control'))return;
+  if(artFocused||flight||e.target.closest?.('.scene-control'))return;
   const r=room.getBoundingClientRect();
   if(e.pointerType==='touch'||drag){
     if(!drag||drag.id!==e.pointerId)return;
@@ -482,16 +554,16 @@ room.addEventListener('pointermove',e=>{
   } else if(!reduced.matches){setLook(((e.clientX-r.left)/r.width*2-1)*.37,(1-(e.clientY-r.top)/r.height*2)*.22);}
 });
 room.addEventListener('pointerdown',e=>{
-  if(viewer.open||e.target.closest?.('.scene-control'))return;
+  if(artFocused||flight||e.target.closest?.('.scene-control'))return;
   if(e.pointerType==='touch'||e.pointerType==='pen'){
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:targetYaw,pitch:targetPitch};
     room.setPointerCapture(e.pointerId);
   }
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture'])room.addEventListener(type,()=>{drag=null;});
-room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!viewer.open)center();});
+room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!artFocused&&!flight)center();});
 room.addEventListener('keydown',e=>{
-  if(viewer.open)return;
+  if(artFocused||flight)return;
   const step=.09;
   switch(e.key){
     case 'ArrowLeft':setLook(targetYaw-step,targetPitch);break;
@@ -504,7 +576,7 @@ room.addEventListener('keydown',e=>{
   e.preventDefault();
 });
 new ResizeObserver(()=>{dirty=true;schedule();}).observe(room);
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;flight=null;setArtFocus(false);onArtChange=()=>{resizeFallbackApproach();setArtFocus(!artFocused);};});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const image=new Image();
 image.onload=()=>{
@@ -523,7 +595,7 @@ artImage.onload=()=>{
   if(loaded)draw();
 };
 artImage.onerror=()=>console.error('Midnight Room: framed art unavailable');
-artImage.src='framed-wonderland.webp';
+artImage.src='framed-wonderland-detail.webp';
 // Cabinet texture uses its own texture unit to preserve the other interactive objects.
 const cabinetTexture=gl.createTexture(),uCabinetReady=gl.getUniformLocation(program,'uCabinetReady');
 gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,cabinetTexture);
