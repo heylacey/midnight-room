@@ -1,7 +1,7 @@
 // Track order is the liner-notes order. A finished video takes precedence over audio.
 // Lyrics, notes, artwork and approved facts can be added independently, track by track.
 window.LaceyPlaylist = [
-  { title: "We're Grand", audio: "were-grand.mp3", poster: "were-grand-poster.webp", facts: [] },
+  { title: "We're Grand", audio: "were-grand.mp3", poster: "were-grand-poster.webp", artwork: "were-grand-cover.webp", facts: [] },
   { title: "I Thought It Was You", audio: "i-thought-it-was-you.mp3", facts: [] },
   { title: "All The Ways We've Been", audio: "all-the-ways-weve-been.mp3", facts: [] },
   { title: "Somewhere Only We Exist", audio: "somewhere-only-we-exist.mp3", facts: [] },
