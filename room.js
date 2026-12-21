@@ -9,6 +9,62 @@ const artButton=document.getElementById('art-action');
 const lampButton=document.getElementById('lamp-action');
 const tvButton=document.getElementById('tv-action');
 const broadcast=window.LaceyBroadcast;
+const cabinetButton=document.getElementById('cabinet-action');
+const cabinetReturn=document.getElementById('cabinet-return');
+const bookReader=document.getElementById('virtue-reader');
+const bookTitles=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
+const bookColors=['#8a2021','#ad7916','#06535b','#4a5b2c','#a05d57','#a44b1e','#243651','#655064','#09565c'];
+const spineEdges=[0,.117,.229,.341,.450,.557,.665,.775,.888,1];
+const shelf={x:.236,y:.2455,w:.528,h:.1155};
+let cabinetFocused=false,onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
+let onBookOpen=()=>{}, lastBook=null;
+function setCabinetFocus(value){
+  cabinetFocused=value;room.classList.toggle('cabinet-focused',value);
+  cabinetReturn.hidden=!value;cabinetButton.setAttribute('aria-pressed',String(value));
+  cabinetButton.setAttribute('aria-label',value?'Return to the room':'Walk closer to the bookcase');
+}
+cabinetButton.addEventListener('click',()=>onCabinetChange());
+cabinetReturn.addEventListener('click',()=>onCabinetChange());
+const bookButtons=bookTitles.map((title,i)=>{
+  const button=document.createElement('button');
+  button.type='button';button.className='scene-control virtue-spine';button.hidden=true;
+  button.setAttribute('aria-label','Open '+title);button.title=title;
+  button.addEventListener('click',()=>{
+    if(tvFocused||artFocused||bookReader.open)return;
+    lastBook=button;onBookOpen();
+    document.getElementById('virtue-title').textContent=title;
+    const book=bookReader.querySelector('.virtue-book');
+    const width=spineEdges[i+1]-spineEdges[i];
+    book.style.setProperty('--book-cloth',bookColors[i]);book.style.setProperty('--book-ink',bookColors[i]);
+    book.style.setProperty('--spine-ratio',String(width*2));
+    book.style.setProperty('--spine-size',100/width+'%');
+    book.style.setProperty('--spine-position',100*spineEdges[i]/(1-width)+'%');
+    bookReader.showModal();
+  });
+  document.getElementById('virtue-spines').append(button);return button;
+});
+document.getElementById('virtue-close').addEventListener('click',()=>bookReader.close());
+bookReader.addEventListener('click',e=>{if(e.target===bookReader)bookReader.close();});
+bookReader.addEventListener('close',()=>lastBook?.focus({preventScroll:true}));
+function resizeFallbackBooks(){
+  if(room.classList.contains('ready'))return;
+  const r=room.getBoundingClientRect(),c=document.querySelector('.fallback-cabinet');
+  const w=c.offsetWidth,h=c.offsetHeight;if(!w||!h)return;
+  let left=r.width*.83-w/2,top=r.height*.83-h,scale=1;
+  if(cabinetFocused){
+    scale=Math.min(r.width*.83/w,r.height*.88/(h*.51));
+    const tx=r.width*.5-(left+w/2)*scale,ty=r.height*.48-(top+h*.30)*scale;
+    fallback.style.setProperty('--cabinet-scale',scale);
+    fallback.style.setProperty('--cabinet-x',tx+'px');fallback.style.setProperty('--cabinet-y',ty+'px');
+    left=left*scale+tx;top=top*scale+ty;
+  }
+  const place=(b,x,y,bw,bh)=>{
+    b.hidden=tvFocused||artFocused;b.style.clipPath='none';Object.assign(b.style,{left:x+'px',top:y+'px',width:bw+'px',height:bh+'px',transform:'none'});
+  };
+  place(cabinetButton,left,top,w*scale,h*scale);
+  bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
+}
+
 let tvWanted=false,tvFocused=false,onTvChange=()=>{resizeFallbackTV();};
 function toggleTV(){
   tvWanted=!tvWanted;
@@ -19,6 +75,7 @@ function toggleTV(){
   room.classList.toggle('tv-focused',tvFocused);
   broadcast.power(tvWanted);
   onTvChange();
+  resizeFallbackBooks();
 }
 tvButton.addEventListener('click',toggleTV);
 const lampFallback=document.getElementById('fallback-lamp');
@@ -59,20 +116,23 @@ function resizeFallbackTV(){
 }
 let onArtChange=()=>{
   resizeFallbackApproach();
-  setArtFocus(!artFocused);
+  setArtFocus(!artFocused);resizeFallbackBooks();
 };
 artButton.addEventListener('click',()=>onArtChange());
 room.addEventListener('click',e=>{
   if(artFocused&&!e.target.closest?.('.scene-control'))onArtChange();
 });
 document.addEventListener('keydown',e=>{
-  if((e.key==='Escape'||e.key==='Home')&&tvFocused){
+  if(bookReader.open)return;
+  if((e.key==='Escape'||e.key==='Home')&&cabinetFocused){e.preventDefault();onCabinetChange();}
+  else if((e.key==='Escape'||e.key==='Home')&&tvFocused){
     e.preventDefault();toggleTV();
   }else if(artFocused&&(e.key==='Escape'||e.key==='Home')){
     e.preventDefault();onArtChange();
   }
 });
-window.addEventListener('resize',()=>{resizeFallbackApproach();resizeFallbackTV();});
+window.addEventListener('resize',()=>{resizeFallbackApproach();resizeFallbackTV();resizeFallbackBooks();});
+resizeFallbackBooks();
 function toggleLamp(){
   lampWanted=!lampWanted;
   lampButton.setAttribute('aria-pressed',String(lampWanted));
@@ -102,6 +162,8 @@ uniform float uLampReady;
 uniform float uLampLevel;
 uniform sampler2D uCabinet;
 uniform float uCabinetReady;
+uniform sampler2D uBooks;
+uniform float uBooksReady;
 uniform sampler2D uBroadcast;
 uniform float uTvOn;
 out vec4 outColor;
@@ -373,6 +435,12 @@ void main(){
           all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
         vec4 cabinet=texture(uCabinet,uv);
         c=mix(c,cabinet.rgb*vec3(.98,.95,.91),cabinet.a);
+        // The book row is exactly registered to the second shelf in cabinet UVs.
+        vec2 buv=(uv-vec2(.236,.2455))/vec2(.528,.1155);
+        if(uBooksReady>.5 && all(greaterThanEqual(buv,vec2(0.))) && all(lessThanEqual(buv,vec2(1.)))){
+          vec4 books=texture(uBooks,buv);
+          c=mix(c,books.rgb*vec3(.96,.93,.89),books.a);
+        }
       }
     }
   }
@@ -486,6 +554,25 @@ onLampChange=()=>{if(reduced.matches)lampLevel=lampWanted?1:0;schedule();};
 // the renderer. Transparent, accessible buttons track their objects.
 const homeCamera=[0,1.57,1.25],artCenter=[-2.60,1.9175,-4.115],tvCenter=[0,1.9175,-4.065];
 let camera=homeCamera.slice(),flight=null;
+const cabinetBase=[2.60,.002,-3.76],cabinetWidth=1.203,cabinetHeight=2.75;
+const cabinetCenter=[cabinetBase[0],cabinetBase[1]+cabinetHeight*.70,cabinetBase[2]];
+let cabinetLoaded=false,booksLoaded=false;
+function closeCabinet(){
+  const r=room.getBoundingClientRect(),aspect=Math.max(.1,r.width/Math.max(1,r.height)),ty=clamp(.79/aspect,.36,.64);
+  const distance=Math.max(cabinetHeight*.51/(2*ty*.86),cabinetWidth/(2*ty*aspect*.83),1.25);
+  return [cabinetCenter[0],cabinetCenter[1],Math.min(3.75,cabinetCenter[2]+distance)];
+}
+function aimAtCabinet(pos){
+  const dx=cabinetCenter[0]-pos[0],dy=cabinetCenter[1]-pos[1],dz=cabinetCenter[2]-pos[2];
+  return [Math.atan2(dx,-dz),Math.atan2(dy,Math.hypot(dx,dz))];
+}
+onCabinetChange=()=>{
+  if(!loaded||!cabinetLoaded||tvFocused||artFocused||bookReader.open||(flight&&!cabinetFocused))return;
+  const approach=!cabinetFocused;setCabinetFocus(approach);drag=null;
+  flight={kind:'cabinet',approach,start:performance.now(),duration:approach?1500:1300,position:camera.slice(),yaw,pitch};schedule();
+};
+onBookOpen=()=>{targetYaw=yaw;targetPitch=pitch;drag=null;};
+
 const lampBase=[-3.34,.002,-3.54],lampWidth=.625,lampHeight=2.06;
 const lampNorm=Math.hypot(-lampBase[0],homeCamera[2]-lampBase[2]);
 const lampRight=[(homeCamera[2]-lampBase[2])/lampNorm,0,lampBase[0]/lampNorm];
@@ -520,7 +607,7 @@ function aimAtArt(pos){
   return [Math.atan2(dx,-dz),Math.atan2(dy,Math.hypot(dx,dz))];
 }
 function startArtFlight(){
-  if(!loaded||!artLoaded||tvFocused||flight?.kind==='tv')return;
+  if(!loaded||!artLoaded||tvFocused||cabinetFocused||flight?.kind==='tv')return;
   if(flight&&!artFocused)return; // already on our way back
   const approach=!artFocused;
   setArtFocus(approach);
@@ -549,6 +636,11 @@ function placeControl(button,points,r,ready){
   if(right<0||left>r.width||bottom<0||top>r.height){button.hidden=true;return;}
   button.hidden=false;
   Object.assign(button.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
+  // Exact quadrilateral hit polygons prevent neighboring spines from overlapping at oblique angles.
+  if(button.classList.contains('virtue-spine')){
+    const polygon=[ps[0],ps[1],ps[3],ps[2]].map(([x,y])=>`${x-left}px ${y-top}px`).join(',');
+    button.style.clipPath='polygon('+polygon+')';
+  }
 }
 function updateControls(){
   const r=room.getBoundingClientRect();
@@ -563,9 +655,14 @@ function updateControls(){
   for(const x of [-lampWidth*.5,lampWidth*.5])for(const y of [lampHeight*.715,lampHeight]){
     shadeCorners.push([lampBase[0]+lampRight[0]*x,lampBase[1]+y,lampBase[2]+lampRight[2]*x]);
   }
-  placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2&&!artFocused&&!tvFocused&&!flight);
+  placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2&&!artFocused&&!tvFocused&&!flight&&!cabinetFocused);
+  const cabinetPoint=(u,v)=>[cabinetBase[0]+(u-.5)*cabinetWidth,cabinetBase[1]+(1-v)*cabinetHeight,cabinetBase[2]];
+  const corners=(u0,v0,u1,v1)=>[cabinetPoint(u0,v0),cabinetPoint(u1,v0),cabinetPoint(u0,v1),cabinetPoint(u1,v1)];
+  const shelfReady=cabinetLoaded&&!artFocused&&!tvFocused&&!flight;
+  placeControl(cabinetButton,corners(0,0,1,1),r,shelfReady);
+  bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,tvButton]){
+for(const button of [artButton,lampButton,tvButton,cabinetButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -594,11 +691,11 @@ function frame(time){
   if(flight){
     const progress=reduced.matches?1:clamp((time-flight.start)/flight.duration,0,1);
     const travel=smooth(progress);
-    const end=flight.approach?(flight.kind==='tv'?closeTV():closeCamera()):homeCamera;
+    const end=flight.approach?(flight.kind==='tv'?closeTV():flight.kind==='cabinet'?closeCabinet():closeCamera()):homeCamera;
     camera=flight.position.map((value,i)=>mix(value,end[i],travel));
     if(flight.approach){
       // Turn toward the artwork first, then actually move toward it in the 3D room.
-      const aim=flight.kind==='tv'?aimAtTV(camera):aimAtArt(camera),turn=smooth(clamp(progress/.50,0,1));
+      const aim=flight.kind==='tv'?aimAtTV(camera):flight.kind==='cabinet'?aimAtCabinet(camera):aimAtArt(camera),turn=smooth(clamp(progress/.50,0,1));
       yaw=mix(flight.yaw,aim[0],turn);pitch=mix(flight.pitch,aim[1],turn);
     }else{
       yaw=mix(flight.yaw,0,travel);pitch=mix(flight.pitch,0,travel);
@@ -607,6 +704,8 @@ function frame(time){
     if(progress===1){flight=null;}else cameraMoving=true;
   }else if(tvFocused){
     camera=closeTV();[yaw,pitch]=aimAtTV(camera);targetYaw=yaw;targetPitch=pitch;
+  }else if(cabinetFocused){
+    camera=closeCabinet();[yaw,pitch]=aimAtCabinet(camera);targetYaw=yaw;targetPitch=pitch;
   }else if(artFocused){
     // Maintain an uncropped close-up after a viewport resize.
     camera=closeCamera();[yaw,pitch]=aimAtArt(camera);
@@ -625,10 +724,10 @@ function frame(time){
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
-function setLook(x,y){if(artFocused||tvFocused||flight)return;targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
+function setLook(x,y){if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight)return;targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
 function center(){setLook(0,0);}
 room.addEventListener('pointermove',e=>{
-  if(artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
+  if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
   const r=room.getBoundingClientRect();
   if(e.pointerType==='touch'||drag){
     if(!drag||drag.id!==e.pointerId)return;
@@ -636,16 +735,16 @@ room.addEventListener('pointermove',e=>{
   } else if(!reduced.matches){setLook(((e.clientX-r.left)/r.width*2-1)*.37,(1-(e.clientY-r.top)/r.height*2)*.22);}
 });
 room.addEventListener('pointerdown',e=>{
-  if(artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
+  if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
   if(e.pointerType==='touch'||e.pointerType==='pen'){
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:targetYaw,pitch:targetPitch};
     room.setPointerCapture(e.pointerId);
   }
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture'])room.addEventListener(type,()=>{drag=null;});
-room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!artFocused&&!tvFocused&&!flight)center();});
+room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!bookReader.open&&!cabinetFocused&&!artFocused&&!tvFocused&&!flight)center();});
 room.addEventListener('keydown',e=>{
-  if(artFocused||tvFocused||flight)return;
+  if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight)return;
   const step=.09;
   switch(e.key){
     case 'ArrowLeft':setLook(targetYaw-step,targetPitch);break;
@@ -658,7 +757,7 @@ room.addEventListener('keydown',e=>{
   e.preventDefault();
 });
 new ResizeObserver(()=>{dirty=true;schedule();}).observe(room);
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;flight=null;setArtFocus(false);onTvChange=resizeFallbackTV;resizeFallbackTV();onArtChange=()=>{resizeFallbackApproach();setArtFocus(!artFocused);};});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;flight=null;setArtFocus(false);setCabinetFocus(false);onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};resizeFallbackBooks();onTvChange=resizeFallbackTV;resizeFallbackTV();onArtChange=()=>{resizeFallbackApproach();setArtFocus(!artFocused);resizeFallbackBooks();};});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const image=new Image();
 image.onload=()=>{
@@ -692,10 +791,28 @@ const cabinetImage=new Image();
 cabinetImage.onload=()=>{
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,cabinetTexture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cabinetImage);
-  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uCabinetReady,1.);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uCabinetReady,1.);cabinetLoaded=true;
   if(loaded)draw();
 };
 cabinetImage.onerror=()=>console.error('Midnight Room: cabinet unavailable');
 cabinetImage.src='display-cabinet.webp';
+const booksTexture=gl.createTexture(),uBooksReady=gl.getUniformLocation(program,'uBooksReady');
+gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,booksTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.uniform1i(gl.getUniformLocation(program,'uBooks'),6);gl.uniform1f(uBooksReady,0);
+const booksImage=new Image();
+booksImage.onload=()=>{
+  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,booksTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,booksImage);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uBooksReady,1.);booksLoaded=true;
+  if(loaded)draw();
+};
+booksImage.onerror=()=>console.error('Midnight Room: virtue books unavailable');
+booksImage.src='virtue-books.webp';
 })();
 

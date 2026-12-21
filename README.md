@@ -42,3 +42,7 @@ All sixteen recordings are now linked to their MP3 files in the original booklet
 Files placed in this repository can use relative paths. Direct HTTPS MP3 or MP4 URLs can also be entered if they allow cross-origin media access (CORS); links to a web page, streaming-service share link, or private cloud file are not direct media files. For larger music videos, use a suitable media host or Wix-hosted direct media files rather than committing huge video files into the Git repository.
 
 Each song has a title-safe lower-left credit, visible throughout its temporary artwork and at the start and close of completed music videos. Optional `facts` entries specify a timestamp (`at`, seconds from the song's start), display length (`duration`, seconds), and text. Facts appear in a quiet upper-right broadcast panel, separate from the song credit. Only include facts that Lacey has verified or approved; future tracks may have no facts until they are written.
+
+### Fruit of the Spirit books
+
+The original nine-spine artwork (`virtue-books.webp`) is placed on the second shelf of the cabinet, using the cabinet's world-anchored texture coordinates. Each spine has a separate perspective-projected, keyboard-accessible hit region. Click the cabinet outside the books for a closer view; click any book to open a matching cloth-bound spread. Close the book with the close button or Escape. The placeholder titles and colors live in `room.js`; the spread is in `index.html` and `room.css`. The room also supports cabinet approach and book selection without WebGL.
