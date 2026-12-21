@@ -186,10 +186,11 @@
     star(240-52-105*lineGrow,sy,3,gold);star(240+52+105*lineGrow,sy,3,gold);
     ctx.restore();
     ctx.save();ctx.globalAlpha=title;
-    text('P R E S E N T I N G . . .',240,171,'bold 12px Georgia, serif',pale);
+    // Matching uppercase captions form a cohesive title lockup around the signature wordmark.
+    const captionFont='bold 14px Georgia, serif',captionTracking=2.8;
+    text('PRESENTING A',240,165,captionFont,pale,captionTracking);
     // Broad bevel-like gold lettering, with period-correct offset video ghosting.
     ctx.translate(0,(1-title)*7);
-    text('a',240,192,'italic 16px Georgia, serif',pale);
     const name=brandName,font=brandFont;
     text(name,242,222,font,'#4b4f68');text(name,238.8,222,font,'#785638');
     ctx.shadowColor='#9e753c';ctx.shadowBlur=3;
@@ -200,7 +201,7 @@
     ctx.save();ctx.globalAlpha=footer;
     line(80,263,400,263,'#a5814b',.7);
     star(80,263,3,gold);star(400,263,3,gold);
-    text('P R O D U C T I O N !',240,284,'bold 16px Georgia, serif',pale);
+    text('PRODUCTION!',240,280,captionFont,pale,captionTracking);
     ctx.restore();
     const sweep=ease((t-3.75)/1.2);
     if(sweep>0&&sweep<1){
@@ -253,5 +254,6 @@
   reduced.addEventListener('change',()=>{if(active&&reduced.matches){cancelAnimationFrame(raf);raf=0;draw(introDuration);}});
   window.LaceyBroadcast={screen,power,get active(){return active;},get revision(){return revision;},set onChange(fn){onChange=fn;}};
 })();
+
 
 
