@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#0a1320">
 <title>Midnight Room</title>
 <link rel="stylesheet" href="room.css?v=25">
+<link rel="stylesheet" href="booklet.css?v=27">
 </head>
 <body>
-<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Select the television to approach it and play the LaceyDaisy intro followed by music; select again or press Escape to turn it off and return." tabindex="0">
+<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Select the television to approach it and play the LaceyDaisy intro followed by the music collection booklet; select again or press Escape to turn it off and return." tabindex="0">
   <div class="fallback" aria-hidden="true">
     <div class="fallback-wall"><img class="fallback-art" src="framed-wonderland-detail.webp" alt=""><div class="fallback-tv"><canvas id="broadcast-screen" width="960" height="540" hidden></canvas></div></div>
     <div class="fallback-floor"></div>
@@ -18,15 +19,18 @@
     <img id="fallback-lamp" src="lamp-off.webp" alt="">
   </div>
   <canvas id="view" aria-hidden="true"></canvas>
-  <video id="broadcast-media" playsinline preload="auto" crossorigin="anonymous" aria-hidden="true"></video>
+  <video id="broadcast-media" playsinline preload="none" crossorigin="anonymous" aria-hidden="true"></video>
   <div id="broadcast-status" role="status" aria-live="polite"></div>
   <button id="broadcast-resume" type="button" hidden>Resume broadcast</button>
+  <div id="broadcast-booklet" aria-label="Music collection booklet" hidden><div id="booklet-stage"></div></div>
+  <button id="booklet-return" type="button" hidden>‹ Booklet</button>
   <button id="art-action" class="scene-control" type="button" aria-label="Walk closer to the framed Wonderland artwork" aria-pressed="false"></button>
   <button id="tv-action" class="scene-control" type="button" aria-label="Turn television on — play LaceyDaisy intro" aria-pressed="false"></button>
   <button id="lamp-action" class="scene-control" type="button" aria-label="Turn floor lamp on" aria-pressed="false"></button>
 </main>
-<script src="playlist.js?v=26"></script>
-<script src="broadcast.js?v=26"></script>
+<script src="playlist.js?v=27"></script>
+<script src="booklet.js?v=27"></script>
+<script src="broadcast.js?v=27"></script>
 <script src="room.js?v=22"></script>
 </body>
 </html>

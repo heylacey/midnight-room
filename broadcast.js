@@ -241,12 +241,13 @@
     }
     revision++;onChange();
   }
-  // The same persistent media element is opened by the TV's power-on gesture.
-  // A Web Audio gate keeps the pre-roll silent until the ident has finished.
+  // Only an explicit booklet selection starts media; the ident and booklet stay silent.
   const media=document.getElementById('broadcast-media');
   const status=document.getElementById('broadcast-status');
   const resumeButton=document.getElementById('broadcast-resume');
-  const tracks=(window.LaceyPlaylist||[]).filter(t=>t&&(t.audio||t.video));
+  const tracks=window.LaceyPlaylist||[],booklet=window.LaceyBooklet;
+  const isPlayable=t=>Boolean(t&&(t.audio||t.video));
+  let playAll=false;
   const introFrame=document.createElement('canvas');introFrame.width=W;introFrame.height=H;
   const introCopy=introFrame.getContext('2d');
   let phase='off',trackIndex=-1,track=null,poster=null,transitionAt=0;
@@ -297,40 +298,49 @@
       showResume(true);
     });
   }
-  function loadTrack(i,preRoll){
+  function loadTrack(i){
     sourceToken++;trackIndex=i;track=tracks[i]||null;poster=null;signalError=false;blocked=false;
     resumeButton.hidden=true;
-    if(!track)return;
+    if(!isPlayable(track))return;
     if(track.poster){
       const image=new Image();image.crossOrigin='anonymous';image.src=track.poster;
       poster=image;
     }
     silence();
-    media.pause();media.loop=preRoll;
+    media.pause();media.loop=false;
     media.src=track.video||track.audio;
-    // Invoke play from the original TV click on initial power-up; keep it silent
-    // with the gate, rewind to the beginning at the exact end of the splash.
-    tryPlay();
-    if(!preRoll)announce('Now playing: '+track.title);
+    tryPlay();announce('Now playing: '+track.title);
   }
-  function beginProgramming(now){
-    introCopy.drawImage(screen,0,0);
-    phase='program';transitionAt=now;last=-Infinity;
-    if(!track){
-      announce('Programming coming soon');return;
-    }
-    silence();media.loop=false;
-    if(media.readyState>0)try{media.currentTime=0;}catch{}
-    announce('Now playing: '+track.title);
-    // Always retry on the transition in case the initial buffering was interrupted.
-    if(media.paused)tryPlay();
-    else if(!media.seeking)releaseSound();
-    if(signalError||blocked)showResume(true);
+  function stopMedia(){
+    sourceToken++;track=null;poster=null;trackIndex=-1;blocked=false;signalError=false;
+    resumeButton.hidden=true;silence();media.pause();media.loop=false;
+    media.removeAttribute('src');media.load();
+  }
+  function showBooklet(){
+    if(!active)return;
+    session++;phase='menu';cancelAnimationFrame(raf);raf=0;stopMedia();
+    out.fillStyle='#111620';out.fillRect(0,0,W,H);revision++;onChange();
+    booklet.open({play:playTrack,returnToMenu:showBooklet,off:()=>document.getElementById('tv-action').click()});
+    announce('Music collection booklet. Select a track or play all.');
+  }
+  function playTrack(i,all=false){
+    if(!active||!isPlayable(tracks[i]))return;
+    session++;phase='program';playAll=all;cancelAnimationFrame(raf);raf=0;
+    unlockAudio();introCopy.drawImage(screen,0,0);transitionAt=performance.now();last=-Infinity;
+    booklet.showPlaying();loadTrack(i);drawProgram(transitionAt);
+    raf=requestAnimationFrame(tick);
   }
   function nextTrack(){
-    if(!active||phase!=='program'||tracks.length===0)return;
-    transitionAt=performance.now();introCopy.drawImage(screen,0,0);
-    loadTrack((trackIndex+1)%tracks.length,false);
+    if(!active||phase!=='program')return;
+    if(!playAll){showBooklet();return;}
+    for(let n=1;n<=tracks.length;n++){
+      const i=(trackIndex+n)%tracks.length;
+      if(isPlayable(tracks[i])){
+        transitionAt=performance.now();introCopy.drawImage(screen,0,0);
+        loadTrack(i);return;
+      }
+    }
+    showBooklet();
   }
   media.addEventListener('playing',releaseSound);
   media.addEventListener('seeked',releaseSound);
@@ -495,23 +505,22 @@
     if(phase==='intro'){
       const t=Math.min((now-start)/1000,introDuration);
       if(!reduced.matches&&(now-last>=1000/22||t===introDuration)){draw(t);last=now;}
-      if(t===introDuration){beginProgramming(now);drawProgram(now);last=now;}
+      if(t===introDuration){showBooklet();return;}
     }else if(phase==='program'&&(now-last>=1000/25)){
       drawProgram(now);last=now;
     }
-    raf=requestAnimationFrame(tick);
+    if(phase!=='menu')raf=requestAnimationFrame(tick);
   }
   function power(on){
     session++;active=on;cancelAnimationFrame(raf);raf=0;screen.hidden=!on;
     resumeButton.hidden=true;
     if(on){
       phase='intro';start=performance.now();last=-Infinity;
-      unlockAudio();if(tracks.length)loadTrack(0,true);
+      booklet.hide();
       draw(reduced.matches?introDuration:0);announce('Broadcast introduction');
       raf=requestAnimationFrame(tick);
     }else{
-      phase='off';silence();media.pause();media.loop=false;media.removeAttribute('src');media.load();
-      track=null;poster=null;trackIndex=-1;announce('Television off');
+      phase='off';booklet.hide();stopMedia();announce('Television off');
       revision++;onChange();
     }
   }

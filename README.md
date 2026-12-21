@@ -5,7 +5,7 @@ A fullscreen, zero-dependency, interactive 3D interior created for Lacey Daisy. 
 - **Desktop:** Move the pointer toward any edge to look around. Leave the room to return to center.
 - **Mobile:** Drag the room to look around.
 - **Keyboard:** Focus the room, then use arrow keys. Home or Escape recenters the view or returns from the artwork.
-- The wallpaper, TV, floor, ceiling, and baseboards are separate rendered surfaces. Warm micro fairy lights drape around the whole ceiling perimeter, with soft amber wall and ceiling glow. The ceiling has an understated satin midnight-blue finish and a single antique-gold perimeter trim. The custom framed Wonderland portrait is centered in the wall space to the TV’s left. The supplied antique walnut four-shelf display cabinet stands square against the back wall on the right side of the TV, with empty shelves ready for future decor. Click the TV to power it on and glide toward the screen while the original cobalt-and-gold 4:3 analog station ident with retro color bands and no wallpaper graphic plays. Click again (or press Escape or Home) to turn it off and glide back to the room. The silent VHS-style ident automatically dissolves into the first programmed track. The TV stays in the actual room; music starts without another click, and songs advance automatically in playlist order. The audio plays with an illustrated holding card until its completed video is supplied. Clicking the TV or pressing Escape stops playback and returns to the room. The floor lamp is grounded in the left rear corner, with equivalent lit and unlit sprites and localized warm illumination. Click or tap its shade to switch it on or off, and click or tap the framed artwork to walk naturally toward it in the same 3D room. The camera turns, travels across the floor, and stops in front of the framed picture with the surrounding wallpaper still visible. Select the picture or nearby space again, or press Escape or Home, to return to the original room view. Invisible focusable buttons follow the perspective.
+- The wallpaper, TV, floor, ceiling, and baseboards are separate rendered surfaces. Warm micro fairy lights drape around the whole ceiling perimeter, with soft amber wall and ceiling glow. The ceiling has an understated satin midnight-blue finish and a single antique-gold perimeter trim. The custom framed Wonderland portrait is centered in the wall space to the TV’s left. The supplied antique walnut four-shelf display cabinet stands square against the back wall on the right side of the TV, with empty shelves ready for future decor. Click the TV to power it on and glide toward the screen while the original cobalt-and-gold 4:3 analog station ident with retro color bands and no wallpaper graphic plays. Click again (or press Escape or Home) to turn it off and glide back to the room. The silent VHS-style ident opens an interactive CD liner-notes booklet without playing a song. The TV stays in the actual room. All sixteen track titles appear in their specified order; select a title to open its art and lyrics page, then play its recording. Play all starts the first available recording and advances in playlist order. The audio plays with an illustrated holding card until its completed video is supplied. Clicking the TV or pressing Escape stops playback and returns to the room. The floor lamp is grounded in the left rear corner, with equivalent lit and unlit sprites and localized warm illumination. Click or tap its shade to switch it on or off, and click or tap the framed artwork to walk naturally toward it in the same 3D room. The camera turns, travels across the floor, and stops in front of the framed picture with the surrounding wallpaper still visible. Select the picture or nearby space again, or press Escape or Home, to return to the original room view. Invisible focusable buttons follow the perspective.
 
 ## Edit / redeploy
 
@@ -17,21 +17,26 @@ Embed the Pages URL with a Wix Studio Embed Site element. Give the element the d
 
 ## Programming the music station
 
-Edit `playlist.js` to determine the order of the songs. Each entry has a `title` and at least one media source:
+Edit `playlist.js` to determine the order of the songs. Each entry has a `title`; a media source is optional until the song or video is ready:
 
 ```js
 {
   title: "Song title",
   audio: "song.mp3",
   poster: "song-poster.webp",
+  artwork: "optional-booklet-art.webp",
+  lyrics: "Approved lyrics",
+  notes: "Approved liner notes",
   facts: [{ at: 14, duration: 12, text: "An approved behind-the-scenes fact." }],
   // After production, add: video: "song.mp4"
 }
 ```
 
-An audio-only track plays with an illustrated on-air card, and a finished video with its synchronized audio replaces it when a `video` is set. If the poster is omitted, the station renders a branded vinyl-record graphic and a responsive sound spectrum. Media is letterboxed only as necessary to preserve its aspect ratio. The playlist loops at the end; turning the TV off stops audio, and turning it on starts the ident and first track again.
+An audio-only track plays with an illustrated on-air card, and a finished video with its synchronized audio replaces it when a `video` is set. If the poster is omitted, the station renders a branded vinyl-record graphic and a responsive sound spectrum. Media is letterboxed only as necessary to preserve its aspect ratio. Play all loops the available recordings, skipping any title with no media. Play track returns to the booklet when the selected song ends. The Booklet button returns to the menu and stops playback. Turning the TV off also stops audio; turning it on plays the ident then waits on the booklet.
 
-The first click unlocks playback, buffering the initial song during the silent introduction. If a browser blocks playback despite that gesture, a Resume broadcast control appears. For Wix, keep the iframe's autoplay permission enabled if the embed settings expose it.
+The booklet is silent. Play track or Play all unlocks and begins the selected media in a user gesture. If a browser blocks playback despite that gesture, a Resume broadcast control appears. For Wix, keep the iframe's autoplay permission enabled if the embed settings expose it.
+
+Four recordings are currently linked: We're Grand, You Never Asked, It Would've Been Enough, and The Road To You. The other twelve have their own pages ready for media. Lyrics, notes, and facts remain empty until provided or approved. The booklet uses actual supplied artwork when present and an original navy-and-gold daisy holding graphic otherwise. Smaller embeds paginate the track list four at a time.
 
 Files placed in this repository can use relative paths. Direct HTTPS MP3 or MP4 URLs can also be entered if they allow cross-origin media access (CORS); links to a web page, streaming-service share link, or private cloud file are not direct media files. For larger music videos, use a suitable media host or Wix-hosted direct media files rather than committing huge video files into the Git repository.
 
