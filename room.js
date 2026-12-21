@@ -9,13 +9,16 @@ const artButton=document.getElementById('art-action');
 const lampButton=document.getElementById('lamp-action');
 const tvButton=document.getElementById('tv-action');
 const broadcast=window.LaceyBroadcast;
-let tvWanted=false;
+let tvWanted=false,tvFocused=false,onTvChange=()=>{resizeFallbackTV();};
 function toggleTV(){
   tvWanted=!tvWanted;
   tvButton.setAttribute('aria-pressed',String(tvWanted));
   tvButton.setAttribute('aria-label',tvWanted?'Turn television off':'Turn television on — play LaceyDaisy intro');
   room.classList.toggle('tv-lit',tvWanted);
+  tvFocused=tvWanted;
+  room.classList.toggle('tv-focused',tvFocused);
   broadcast.power(tvWanted);
+  onTvChange();
 }
 tvButton.addEventListener('click',toggleTV);
 const lampFallback=document.getElementById('fallback-lamp');
@@ -40,6 +43,20 @@ function resizeFallbackApproach(){
   fallback.style.setProperty('--approach-x',(r.width*.5-r.width*.23*scale)+'px');
   fallback.style.setProperty('--approach-y',(r.height*.5-r.height*.4124*scale)+'px');
 }
+// CSS-only TV approach for devices without WebGL.
+function resizeFallbackTV(){
+  if(room.classList.contains('ready'))return;
+  const r=room.getBoundingClientRect(),tv=document.querySelector('.fallback-tv');
+  const w=tv.offsetWidth,h=tv.offsetHeight;
+  if(!w||!h)return;
+  const scale=Math.min(r.width*.88/w,r.height*.82/h);
+  const centerX=r.width*.5,centerY=r.height*.4124;
+  fallback.style.setProperty('--tv-scale',scale);
+  fallback.style.setProperty('--tv-x',(r.width*.5-centerX*scale)+'px');
+  fallback.style.setProperty('--tv-y',(r.height*.5-centerY*scale)+'px');
+  room.style.setProperty('--tv-hit-w',w*scale+'px');
+  room.style.setProperty('--tv-hit-h',h*scale+'px');
+}
 let onArtChange=()=>{
   resizeFallbackApproach();
   setArtFocus(!artFocused);
@@ -49,11 +66,13 @@ room.addEventListener('click',e=>{
   if(artFocused&&!e.target.closest?.('.scene-control'))onArtChange();
 });
 document.addEventListener('keydown',e=>{
-  if(artFocused&&(e.key==='Escape'||e.key==='Home')){
+  if((e.key==='Escape'||e.key==='Home')&&tvFocused){
+    e.preventDefault();toggleTV();
+  }else if(artFocused&&(e.key==='Escape'||e.key==='Home')){
     e.preventDefault();onArtChange();
   }
 });
-window.addEventListener('resize',resizeFallbackApproach);
+window.addEventListener('resize',()=>{resizeFallbackApproach();resizeFallbackTV();});
 function toggleLamp(){
   lampWanted=!lampWanted;
   lampButton.setAttribute('aria-pressed',String(lampWanted));
@@ -465,7 +484,7 @@ let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=n
 onLampChange=()=>{if(reduced.matches)lampLevel=lampWanted?1:0;schedule();};
 // Project the world-space hit regions through exactly the same camera as
 // the renderer. Transparent, accessible buttons track their objects.
-const homeCamera=[0,1.57,1.25],artCenter=[-2.60,1.9175,-4.115];
+const homeCamera=[0,1.57,1.25],artCenter=[-2.60,1.9175,-4.115],tvCenter=[0,1.9175,-4.065];
 let camera=homeCamera.slice(),flight=null;
 const lampBase=[-3.34,.002,-3.54],lampWidth=.625,lampHeight=2.06;
 const lampNorm=Math.hypot(-lampBase[0],homeCamera[2]-lampBase[2]);
@@ -478,17 +497,35 @@ function closeCamera(){
   const distance=Math.max(1.651/(2*ty*.70),1.36/(2*ty*aspect*.74),1.65);
   return [artCenter[0]+.24,1.77,Math.min(1.0,artCenter[2]+distance)];
 }
+function closeTV(){
+  const r=room.getBoundingClientRect(),aspect=Math.max(.1,r.width/Math.max(1,r.height));
+  const ty=clamp(.79/aspect,.36,.64);
+  const distance=Math.max(2.70/(2*ty*aspect*.88),1.535/(2*ty*.82),1.05);
+  return [0,tvCenter[1],Math.min(3.72,tvCenter[2]+distance)];
+}
+function aimAtTV(pos){
+  const dx=tvCenter[0]-pos[0],dy=tvCenter[1]-pos[1],dz=tvCenter[2]-pos[2];
+  return [Math.atan2(dx,-dz),Math.atan2(dy,Math.hypot(dx,dz))];
+}
+function startTVFlight(){
+  if(!loaded){resizeFallbackTV();return;}
+  drag=null;
+  flight={kind:'tv',approach:tvFocused,start:performance.now(),duration:tvFocused?2350:1550,
+          position:camera.slice(),yaw,pitch};
+  schedule();
+}
+onTvChange=startTVFlight;
 function aimAtArt(pos){
   const dx=artCenter[0]-pos[0],dy=artCenter[1]-pos[1],dz=artCenter[2]-pos[2];
   return [Math.atan2(dx,-dz),Math.atan2(dy,Math.hypot(dx,dz))];
 }
 function startArtFlight(){
-  if(!loaded||!artLoaded)return;
+  if(!loaded||!artLoaded||tvFocused||flight?.kind==='tv')return;
   if(flight&&!artFocused)return; // already on our way back
   const approach=!artFocused;
   setArtFocus(approach);
   drag=null;
-  flight={approach,start:performance.now(),duration:approach?1750:1550,
+  flight={kind:'art',approach,start:performance.now(),duration:approach?1750:1550,
           position:camera.slice(),yaw,pitch};
   schedule();
 }
@@ -518,18 +555,18 @@ function updateControls(){
   if(!r.width||!r.height)return;
   const artCorners=[];
   for(const x of [-2.60-.68,-2.60+.68])for(const y of [1.9175-.8255,1.9175+.8255])artCorners.push([x,y,-4.115]);
-  placeControl(artButton,artCorners,r,artLoaded);
+  placeControl(artButton,artCorners,r,artLoaded&&!tvFocused&&flight?.kind!=='tv');
   const tvCorners=[];
   for(const x of [-1.35,1.35])for(const y of [1.15,2.685])tvCorners.push([x,y,-4.065]);
-  placeControl(tvButton,tvCorners,r,!artFocused&&!flight);
+  placeControl(tvButton,tvCorners,r,!artFocused&&(!flight||flight.kind==='tv'));
   const shadeCorners=[];
   for(const x of [-lampWidth*.5,lampWidth*.5])for(const y of [lampHeight*.715,lampHeight]){
     shadeCorners.push([lampBase[0]+lampRight[0]*x,lampBase[1]+y,lampBase[2]+lampRight[2]*x]);
   }
-  placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2&&!artFocused&&!flight);
+  placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2&&!artFocused&&!tvFocused&&!flight);
 }
 for(const button of [artButton,lampButton,tvButton]){
-  button.addEventListener('pointerenter',()=>{if(!artFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
+  button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
 function size(){
@@ -557,17 +594,19 @@ function frame(time){
   if(flight){
     const progress=reduced.matches?1:clamp((time-flight.start)/flight.duration,0,1);
     const travel=smooth(progress);
-    const end=flight.approach?closeCamera():homeCamera;
+    const end=flight.approach?(flight.kind==='tv'?closeTV():closeCamera()):homeCamera;
     camera=flight.position.map((value,i)=>mix(value,end[i],travel));
     if(flight.approach){
       // Turn toward the artwork first, then actually move toward it in the 3D room.
-      const aim=aimAtArt(camera),turn=smooth(clamp(progress/.42,0,1));
+      const aim=flight.kind==='tv'?aimAtTV(camera):aimAtArt(camera),turn=smooth(clamp(progress/.50,0,1));
       yaw=mix(flight.yaw,aim[0],turn);pitch=mix(flight.pitch,aim[1],turn);
     }else{
       yaw=mix(flight.yaw,0,travel);pitch=mix(flight.pitch,0,travel);
     }
     targetYaw=yaw;targetPitch=pitch;
     if(progress===1){flight=null;}else cameraMoving=true;
+  }else if(tvFocused){
+    camera=closeTV();[yaw,pitch]=aimAtTV(camera);targetYaw=yaw;targetPitch=pitch;
   }else if(artFocused){
     // Maintain an uncropped close-up after a viewport resize.
     camera=closeCamera();[yaw,pitch]=aimAtArt(camera);
@@ -586,10 +625,10 @@ function frame(time){
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
-function setLook(x,y){if(artFocused||flight)return;targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
+function setLook(x,y){if(artFocused||tvFocused||flight)return;targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
 function center(){setLook(0,0);}
 room.addEventListener('pointermove',e=>{
-  if(artFocused||flight||e.target.closest?.('.scene-control'))return;
+  if(artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
   const r=room.getBoundingClientRect();
   if(e.pointerType==='touch'||drag){
     if(!drag||drag.id!==e.pointerId)return;
@@ -597,16 +636,16 @@ room.addEventListener('pointermove',e=>{
   } else if(!reduced.matches){setLook(((e.clientX-r.left)/r.width*2-1)*.37,(1-(e.clientY-r.top)/r.height*2)*.22);}
 });
 room.addEventListener('pointerdown',e=>{
-  if(artFocused||flight||e.target.closest?.('.scene-control'))return;
+  if(artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
   if(e.pointerType==='touch'||e.pointerType==='pen'){
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:targetYaw,pitch:targetPitch};
     room.setPointerCapture(e.pointerId);
   }
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture'])room.addEventListener(type,()=>{drag=null;});
-room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!artFocused&&!flight)center();});
+room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!artFocused&&!tvFocused&&!flight)center();});
 room.addEventListener('keydown',e=>{
-  if(artFocused||flight)return;
+  if(artFocused||tvFocused||flight)return;
   const step=.09;
   switch(e.key){
     case 'ArrowLeft':setLook(targetYaw-step,targetPitch);break;
@@ -619,14 +658,14 @@ room.addEventListener('keydown',e=>{
   e.preventDefault();
 });
 new ResizeObserver(()=>{dirty=true;schedule();}).observe(room);
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;flight=null;setArtFocus(false);onArtChange=()=>{resizeFallbackApproach();setArtFocus(!artFocused);};});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;flight=null;setArtFocus(false);onTvChange=resizeFallbackTV;resizeFallbackTV();onArtChange=()=>{resizeFallbackApproach();setArtFocus(!artFocused);};});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const image=new Image();
 image.onload=()=>{
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   gl.generateMipmap(gl.TEXTURE_2D);
-  loaded=true;lampLevel=lampWanted?1:0;draw();room.classList.add('ready');
+  loaded=true;lampLevel=lampWanted?1:0;draw();room.classList.add('ready');if(tvFocused)startTVFlight();
 };
 image.onerror=()=>console.error('Midnight Room: wallpaper unavailable');
 image.src='royal-damask.webp';

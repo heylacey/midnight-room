@@ -1,149 +1,170 @@
-/* LaceyDaisy — an original, in-room station ident.
-   One canvas supplies both the 3D television and the accessible CSS fallback.
-   The ending is intentionally held: a future music-video player can replace
-   this frame using the same texture feed without changing any room geometry. */
+/* LaceyDaisy Television — original 1980s-inspired station identification.
+   The 4:3 broadcast is deliberately presented within the widescreen television.
+   A 480 x 360 raster, chroma ghosts, tracking and scanlines emulate period video
+   without copying an existing broadcaster's identity. */
 (() => {
   'use strict';
-  const screen = document.getElementById('broadcast-screen');
-  const ctx = screen.getContext('2d', {alpha:false});
+  const screen=document.getElementById('broadcast-screen');
+  const out=screen.getContext('2d',{alpha:false});
   const W=screen.width=960,H=screen.height=540;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const palette={ink:'#121924',cream:'#fff4d4',lime:'#c9d963',teal:'#70d3c4',pink:'#f18f83',gold:'#f3c65a',plum:'#40304f'};
+  const raster=document.createElement('canvas');raster.width=480;raster.height=360;
+  const ctx=raster.getContext('2d',{alpha:false});
+  const A=480,B=360;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const gold='#d4af72',pale='#fff1c9',navy='#0a1523';
   const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
-  const smooth=n=>{n=clamp(n,0,1);return n*n*(3-2*n);};
-  const pop=n=>{n=clamp(n,0,1);const t=n-1;return 1+2.1*t*t*t+1.1*t*t;};
-  const rnd=(seed)=>{const z=Math.sin(seed*91.713+21.91)*43758.5453;return z-Math.floor(z);};
+  const ease=n=>{n=clamp(n,0,1);return n*n*(3-2*n);};
+  const rnd=seed=>{const n=Math.sin(seed*91.713+21.91)*43758.5453;return n-Math.floor(n);};
   let active=false,start=0,raf=0,last=-Infinity,revision=0,onChange=()=>{};
-  // Ink grain is made once: no heavy noise loops during animation.
-  const grain=document.createElement('canvas');grain.width=480;grain.height=270;
-  const gx=grain.getContext('2d');const pixels=gx.createImageData(480,270);
-  for(let i=0;i<480*270;i++){
-    const v=rnd(i+9);pixels.data[i*4]=pixels.data[i*4+1]=pixels.data[i*4+2]=v>.55?255:0;pixels.data[i*4+3]=Math.floor(29*rnd(i+503));
+  const introDuration=6.1;
+  const still=document.createElement('canvas');still.width=A;still.height=B;
+  const grain=still.getContext('2d'),pixels=grain.createImageData(A,B);
+  for(let i=0;i<A*B;i++){
+    const v=rnd(i+3);pixels.data[i*4]=pixels.data[i*4+1]=pixels.data[i*4+2]=v>.5?255:0;pixels.data[i*4+3]=Math.floor(36*rnd(i+503));
   }
-  gx.putImageData(pixels,0,0);
-  function polygon(points,fill){ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
-  function disc(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
-  function daisy(x,y,r,angle,petals=10){
-    ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-    for(let i=0;i<petals;i++){
-      ctx.rotate(Math.PI*2/petals);
-      ctx.beginPath();ctx.ellipse(0,-r*.68,r*.18,r*.46,0,0,Math.PI*2);
-      ctx.fillStyle=palette.cream;ctx.fill();
-      ctx.strokeStyle=palette.ink;ctx.lineWidth=1.6;ctx.stroke();
-    }
-    disc(0,0,r*.30,palette.gold);ctx.lineWidth=2;ctx.strokeStyle=palette.ink;ctx.stroke();
-    for(let i=0;i<19;i++)disc((rnd(i)*2-1)*r*.17,(rnd(i+14)*2-1)*r*.17,1.15,palette.plum);
-    ctx.restore();
+  grain.putImageData(pixels,0,0);
+  const wallpaper=new Image();wallpaper.src='royal-damask.webp';
+  wallpaper.onload=()=>{if(active&&reduced.matches)draw(introDuration);};
+  function line(x1,y1,x2,y2,color,width=1){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
   }
-  function star(x,y,r,color){
-    polygon([[x,y-r],[x+r*.16,y-r*.16],[x+r,y],[x+r*.16,y+r*.16],[x,y+r],[x-r*.16,y+r*.16],[x-r,y],[x-r*.16,y-r*.16]],color);
+  function ring(x,y,r,col,width=1){
+    ctx.strokeStyle=col;ctx.lineWidth=width;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
   }
-  function label(value,x,y,font,color,spacing=0){
+  function star(x,y,r,col){
+    ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r*.13,y-r*.13);ctx.lineTo(x+r,y);ctx.lineTo(x+r*.13,y+r*.13);ctx.lineTo(x,y+r);ctx.lineTo(x-r*.13,y+r*.13);ctx.lineTo(x-r,y);ctx.lineTo(x-r*.13,y-r*.13);ctx.closePath();ctx.fill();
+  }
+  function text(value,x,y,font,color,spacing=0){
     ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;
     if(!spacing){ctx.fillText(value,x,y);return;}
-    const letters=[...value];let width=letters.reduce((sum,c)=>sum+ctx.measureText(c).width,0)+spacing*(letters.length-1);
-    let left=x-width/2;ctx.textAlign='left';
-    for(const c of letters){ctx.fillText(c,left,y);left+=ctx.measureText(c).width+spacing;}
-    ctx.textAlign='center';
+    const chars=[...value];let width=chars.reduce((w,c)=>w+ctx.measureText(c).width,0)+spacing*(chars.length-1),left=x-width/2;
+    ctx.textAlign='left';for(const c of chars){ctx.fillText(c,left,y);left+=ctx.measureText(c).width+spacing;}ctx.textAlign='center';
   }
-  function tape(time){
-    // An original block-print collage: asymmetric paper wedges, halftones,
-    // checkerboard, and offset ink, inspired by the analog broadcast era.
-    ctx.fillStyle=palette.ink;ctx.fillRect(0,0,W,H);
-    const reveal=smooth((time-.28)/.72);
-    ctx.save();ctx.translate(-180*(1-reveal),0);
-    polygon([[0,0],[360,0],[178,540],[0,540]],palette.teal);
-    polygon([[0,0],[200,0],[0,335]],palette.plum);
-    polygon([[0,392],[207,237],[166,540],[0,540]],palette.pink);
-    ctx.restore();
-    ctx.save();ctx.translate(180*(1-reveal),0);
-    polygon([[960,0],[765,0],[614,540],[960,540]],palette.lime);
-    polygon([[960,0],[872,0],[720,290],[960,235]],palette.pink);
-    polygon([[960,410],[682,540],[960,540]],palette.teal);
-    ctx.restore();
-    // Graphic printing textures, restrained around the central type.
-    ctx.save();ctx.globalAlpha=.23;
-    for(let y=14;y<540;y+=15)for(let x=12;x<960;x+=15){
-      if(x<176-y*.11||x>840-(540-y)*.15)disc(x,y,2.3,palette.ink);
-    }
-    ctx.restore();
-    ctx.save();ctx.translate(82,455);ctx.rotate(-.25);
-    for(let y=0;y<3;y++)for(let x=0;x<7;x++){
-      ctx.fillStyle=(x+y)%2?palette.ink:palette.cream;ctx.fillRect(x*19-65,y*19-30,19,19);
-    }
-    ctx.restore();
-    ctx.save();ctx.translate(873,86);ctx.rotate(.23);
-    for(let y=0;y<3;y++)for(let x=0;x<5;x++){
-      ctx.fillStyle=(x+y)%2?palette.ink:palette.cream;ctx.fillRect(x*18-45,y*18-27,18,18);
-    }
-    ctx.restore();
-    // Two offset paper pieces frame the title without competing with it.
-    ctx.save();ctx.translate(480,267);ctx.rotate(-.045);
-    polygon([[-302,-122],[312,-127],[322,110],[-312,119]],palette.plum);
-    polygon([[-302,-117],[302,-117],[302,113],[-302,113]],palette.cream);
-    ctx.restore();
-    ctx.save();ctx.translate(480,267);ctx.rotate(-.045);
-    polygon([[-300,3],[302,-9],[302,113],[-302,113]],palette.lime);
-    ctx.restore();
-    // A warm cream nameplate with offset outline, vintage italic top word,
-    // and wide punchy bottom word. Deliberately not any existing channel mark.
-    const a=smooth((time-.83)/.53),b=pop((time-1.21)/.56),c=smooth((time-1.87)/.56);
-    ctx.save();ctx.globalAlpha=a;ctx.translate(0,(1-a)*-16);
-    label('P R E S E N T I N G . . .   A',480,76,'bold 27px Arial, sans-serif',palette.cream);
-    ctx.restore();
-    ctx.save();ctx.translate(480,267);ctx.scale(Math.max(.001,b),Math.max(.001,b));ctx.rotate(-.045);
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='italic bold 123px Georgia, Times New Roman, serif';
-    ctx.lineJoin='round';ctx.lineWidth=8;ctx.strokeStyle=palette.ink;
-    ctx.fillStyle=palette.pink;ctx.fillText('Lacey',4,-54);ctx.strokeText('Lacey',0,-60);ctx.fillStyle=palette.cream;ctx.fillText('Lacey',0,-60);
-    ctx.font='900 133px Arial Black, Impact, sans-serif';
-    ctx.lineWidth=13;ctx.strokeStyle=palette.ink;ctx.strokeText('DAISY',7,61);
-    ctx.fillStyle=palette.ink;ctx.fillText('DAISY',7,61);
-    ctx.strokeStyle=palette.ink;ctx.lineWidth=3;ctx.strokeText('DAISY',0,53);ctx.fillStyle=palette.teal;ctx.fillText('DAISY',0,53);
-    ctx.restore();
-    ctx.save();ctx.globalAlpha=c;ctx.translate(0,(1-c)*18);
-    ctx.fillStyle=palette.ink;ctx.fillRect(281,414,398,51);
-    ctx.strokeStyle=palette.cream;ctx.lineWidth=2;ctx.strokeRect(281,414,398,51);
-    label('P R O D U C T I O N !',480,440,'bold 28px Arial, sans-serif',palette.cream);
-    ctx.restore();
-    const accent=smooth((time-1.2)/.8);
-    ctx.save();ctx.globalAlpha=accent;
-    daisy(178,164,60,-.17+Math.min(time,3)*.13);
-    daisy(788,385,73,.24-Math.min(time,3)*.14);
-    star(248,414,25,palette.teal);star(717,120,29,palette.gold);
-    star(110,335,15,palette.cream);star(845,272,17,palette.ink);
-    ctx.restore();
-    ctx.globalAlpha=.62;ctx.drawImage(grain,0,0,W,H);ctx.globalAlpha=1;
-    ctx.fillStyle='rgba(12,15,24,.095)';for(let y=0;y<H;y+=5)ctx.fillRect(0,y,W,1);
-    // A sparse, fleeting analog tracking stripe, never a rapid flash.
-    if(time<1.0 && time>.38){
-      const track=(time-.38)/.62*H;
-      ctx.fillStyle='rgba(255,244,212,.09)';ctx.fillRect(0,track,W,10);
-    }
-    const v=ctx.createRadialGradient(480,270,210,480,270,570);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.25)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+  function gilding(y1,y2){
+    const g=ctx.createLinearGradient(0,y1,0,y2);
+    g.addColorStop(0,'#fff7d6');g.addColorStop(.27,'#e5c88a');g.addColorStop(.45,'#a47236');g.addColorStop(.69,'#f3d9a1');g.addColorStop(1,'#b48748');return g;
   }
-  function render(time){
-    ctx.fillStyle='#05070a';ctx.fillRect(0,0,W,H);
-    if(time<.21){
-      const s=smooth(time/.21);ctx.fillStyle=palette.cream;ctx.globalAlpha=.3+.7*s;
-      ctx.fillRect(W*(1-s)*.5,H*.5-1,W*s,3);ctx.globalAlpha=1;
-    }else if(time<.48){
-      const s=smooth((time-.21)/.27);
-      ctx.save();ctx.beginPath();ctx.rect(0,H*(1-s)/2,W,H*s);ctx.clip();tape(time);ctx.restore();
-    }else tape(time);
+  function daisy(x,y,r,angle){
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+    // A little compass dial around a daisy, drawn as an original gold emblem.
+    ring(0,0,r*1.25,gold,.65);ring(0,0,r*1.36,'#986b3e',.6);
+    for(let j=0;j<32;j++){
+      const a=j*Math.PI/16;line(Math.cos(a)*r*1.25,Math.sin(a)*r*1.25,Math.cos(a)*r*1.34,Math.sin(a)*r*1.34,gold,j%8===0?1.5:.65);
+    }
+    for(let i=0;i<12;i++){
+      ctx.rotate(Math.PI/6);ctx.beginPath();ctx.ellipse(0,-r*.66,r*.16,r*.45,0,0,Math.PI*2);
+      ctx.fillStyle='#ead6a6';ctx.fill();ctx.strokeStyle='#bd9354';ctx.lineWidth=.85;ctx.stroke();
+      line(0,-r*.4,0,-r*.94,'#9e743b',.5);
+    }
+    ctx.fillStyle='#98703b';ctx.beginPath();ctx.arc(0,0,r*.31,0,Math.PI*2);ctx.fill();ring(0,0,r*.32,pale,.9);
+    for(let i=0;i<25;i++){
+      const a=rnd(i+4)*Math.PI*2,d=Math.sqrt(rnd(i+31))*r*.26;ctx.fillStyle=i%2?gold:'#513e25';ctx.fillRect(Math.cos(a)*d,Math.sin(a)*d,1.5,1.5);
+    }
+    ctx.restore();
+    star(x,y-r*1.48,r*.17,pale);star(x+r*1.48,y,r*.13,gold);star(x-r*1.48,y,r*.13,gold);
+  }
+  function background(t){
+    ctx.fillStyle=navy;ctx.fillRect(0,0,A,B);
+    if(wallpaper.complete&&wallpaper.naturalWidth){
+      ctx.save();ctx.globalAlpha=.24;const step=142;
+      for(let y=0;y<B;y+=step)for(let x=0;x<A;x+=step)ctx.drawImage(wallpaper,x,y,step,step);
+      ctx.restore();
+    }
+    const light=ctx.createRadialGradient(A/2,B*.49,12,A/2,B*.52,285);
+    light.addColorStop(0,'rgba(39,54,68,.73)');light.addColorStop(.62,'rgba(7,18,28,.15)');light.addColorStop(1,'rgba(0,4,10,.77)');ctx.fillStyle=light;ctx.fillRect(0,0,A,B);
+    const border=ease((t-.55)/1.1);
+    ctx.save();ctx.globalAlpha=border*.82;
+    ctx.strokeStyle='#b28c55';ctx.lineWidth=.7;ctx.strokeRect(19,17,A-38,B-34);
+    ctx.strokeStyle='#6d573b';ctx.strokeRect(23,21,A-46,B-42);
+    for(const x of [27,A-27])for(const y of [25,B-25]){
+      star(x,y,8,gold);
+      const sx=x<A/2?1:-1,sy=y<B/2?1:-1;
+      line(x+sx*11,y,x+sx*44,y,gold,.75);line(x,y+sy*11,x,y+sy*25,gold,.75);
+    }
+    ctx.restore();
+  }
+  function scene(t){
+    background(t);
+    const em=ease((t-.9)/1.35);
+    const title=ease((t-2.3)/1.05);
+    const footer=ease((t-3.45)/.75);
+    const sy=143-50*ease((t-1.85)/.9);
+    const rr=31+4*(1-em);
+    // The emblem gathers from soft lines of light, then settles over the title.
+    ctx.save();ctx.globalAlpha=em;ctx.shadowColor='rgba(219,171,88,.45)';ctx.shadowBlur=9;
+    daisy(240,sy,rr,(1-em)*1.5);
+    ctx.restore();
+    // Thin lines grow out from the compass/daisy, a mechanical station-ID flourish.
+    const lineGrow=ease((t-1.75)/1.1);
+    ctx.save();ctx.globalAlpha=lineGrow;
+    line(240-52,sy,240-52-105*lineGrow,sy,'#b48d56',.9);
+    line(240+52,sy,240+52+105*lineGrow,sy,'#b48d56',.9);
+    star(240-52-105*lineGrow,sy,3,gold);star(240+52+105*lineGrow,sy,3,gold);
+    ctx.restore();
+    ctx.save();ctx.globalAlpha=title;
+    text('P R E S E N T I N G . . .',240,171,'bold 12px Georgia, serif',pale);
+    // Broad bevel-like gold lettering, with period-correct offset video ghosting.
+    ctx.translate(0,(1-title)*7);
+    text('a',240,192,'italic 16px Georgia, serif',pale);
+    const name='LaceyDaisy',font='italic bold 57px Georgia, Times New Roman, serif';
+    text(name,242,222,font,'#4b4f68');text(name,238.8,222,font,'#785638');
+    ctx.shadowColor='#9e753c';ctx.shadowBlur=3;
+    text(name,240,222,font,gilding(190,250));
+    ctx.shadowBlur=0;
+    ctx.restore();
+    ctx.save();ctx.globalAlpha=footer;
+    line(80,263,400,263,'#a5814b',.7);
+    star(80,263,3,gold);star(400,263,3,gold);
+    text('P R O D U C T I O N !',240,284,'bold 16px Georgia, serif',pale);
+    ctx.restore();
+    const sweep=ease((t-3.75)/1.2);
+    if(sweep>0&&sweep<1){
+      const x=55+sweep*370;
+      ctx.save();ctx.globalCompositeOperation='screen';
+      const flare=ctx.createRadialGradient(x,222,0,x,222,26);
+      flare.addColorStop(0,'rgba(255,222,150,.35)');flare.addColorStop(1,'rgba(255,222,150,0)');
+      ctx.fillStyle=flare;ctx.fillRect(x-26,196,52,52);star(x,222,13,'#fff3c3');ctx.restore();
+    }
+  }
+  function draw(t){
+    out.fillStyle='#03060a';out.fillRect(0,0,W,H);
+    const X=120,WW=720;
+    if(t<.23){
+      const e=ease(t/.23);out.fillStyle='#e8d9b2';out.globalAlpha=.25+.75*e;
+      out.fillRect(W/2-WW*e/2,H/2-1,WW*e,2);out.globalAlpha=1;
+    }else{
+      scene(t);
+      const open=ease((t-.23)/.35);
+      out.save();out.beginPath();out.rect(X,(1-open)*H/2,WW,H*open);out.clip();
+      out.imageSmoothingEnabled=true;
+      // Slight horizontal color bleed, very light at the final title.
+      out.globalAlpha=.2;out.drawImage(raster,X+2,0,WW,H);
+      out.globalAlpha=.94;out.drawImage(raster,X,0,WW,H);out.globalAlpha=1;
+      const strength=t<.85?.75*(1-ease((t-.38)/.47)):0;
+      if(strength>0){
+        const j=Math.floor(t*22),row=Math.floor(rnd(j+7)*B),band=9+Math.floor(rnd(j+2)*20),offset=(rnd(j+4)-.5)*26*strength;
+        out.drawImage(raster,0,row,A,band,X+offset,row*1.5,WW,band*1.5);
+      }
+      // Fine tape grain and actual scanline raster, present even in the held card.
+      out.globalAlpha=.65;out.drawImage(still,X,0,WW,H);out.globalAlpha=1;
+      out.fillStyle='rgba(0,4,9,.13)';for(let y=0;y<H;y+=3)out.fillRect(X,y,WW,1);
+      out.fillStyle='rgba(255,239,197,.055)';out.fillRect(X,Math.floor((t*89)%H),WW,2);
+      const vignette=out.createRadialGradient(480,270,125,480,270,390);
+      vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(.67,'rgba(0,0,0,.04)');vignette.addColorStop(1,'rgba(0,0,0,.39)');out.fillStyle=vignette;out.fillRect(X,0,WW,H);
+      out.restore();
+    }
     revision++;onChange();
   }
   function tick(now){
-    raf=0;if(!active)return;
-    const time=Math.min((now-start)/1000,3.5);
-    if(now-last>=1000/24||time===3.5){render(time);last=now;}
-    if(time<3.5)raf=requestAnimationFrame(tick);
+    raf=0;if(!active)return;const t=Math.min((now-start)/1000,introDuration);
+    if(now-last>=1000/22||t===introDuration){draw(t);last=now;}
+    if(t<introDuration)raf=requestAnimationFrame(tick);
   }
   function power(on){
     active=on;cancelAnimationFrame(raf);raf=0;screen.hidden=!on;
-    if(on){start=performance.now();last=-Infinity;render(reduce.matches?3.5:0);if(!reduce.matches)raf=requestAnimationFrame(tick);}
+    if(on){start=performance.now();last=-Infinity;draw(reduced.matches?introDuration:0);if(!reduced.matches)raf=requestAnimationFrame(tick);}
     else{revision++;onChange();}
   }
-  reduce.addEventListener('change',()=>{if(active&&reduce.matches){cancelAnimationFrame(raf);raf=0;render(3.5);}});
+  reduced.addEventListener('change',()=>{if(active&&reduced.matches){cancelAnimationFrame(raf);raf=0;draw(introDuration);}});
   window.LaceyBroadcast={screen,power,get active(){return active;},get revision(){return revision;},set onChange(fn){onChange=fn;}};
 })();
