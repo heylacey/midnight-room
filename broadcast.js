@@ -302,7 +302,8 @@
   }
   function showResume(value){
     blocked=value;
-    resumeButton.hidden=!active||phase!=='program'||!value;
+    // Playback is controlled on the printed page, not by a separate floating prompt.
+    resumeButton.hidden=true;
     if(value&&active&&phase==='program')announce(signalError?'The broadcast could not load. Retry broadcast.':'Playback was blocked. Resume broadcast.');
   }
   function tryPlay(){
@@ -314,7 +315,7 @@
     }).catch(err=>{
       if(thisSession!==session||thisSource!==sourceToken||!active)return;
       console.warn('Broadcast playback:',err.name);
-      showResume(true);
+      showResume(true);syncBooklet();
     });
   }
   function loadTrack(i){
@@ -339,42 +340,59 @@
     if(!active)return;
     session++;phase='menu';cancelAnimationFrame(raf);raf=0;stopStartup();stopMedia();
     out.fillStyle='#111620';out.fillRect(0,0,W,H);revision++;onChange();
-    booklet.open({play:playTrack,returnToMenu:showBooklet,off:()=>document.getElementById('tv-action').click()});
+    booklet.open({play:playTrack,toggle:togglePlayback,stop:stopProgram,off:()=>document.getElementById('tv-action').click()});
     announce('Music collection booklet. Select a track or play all.');
   }
   function playTrack(i,all=false){
     if(!active||!isPlayable(tracks[i]))return;
     session++;phase='program';playAll=all;cancelAnimationFrame(raf);raf=0;
     unlockAudio();introCopy.drawImage(screen,0,0);transitionAt=performance.now();last=-Infinity;
-    booklet.showPlaying();loadTrack(i);drawProgram(transitionAt);
+    booklet.beginPlayback(i);loadTrack(i);drawProgram(transitionAt);
     raf=requestAnimationFrame(tick);
   }
   function nextTrack(){
     if(!active||phase!=='program')return;
-    if(!playAll){showBooklet();return;}
+    if(!playAll){stopProgram();return;}
     for(let n=1;n<=tracks.length;n++){
       const i=(trackIndex+n)%tracks.length;
       if(isPlayable(tracks[i])){
         transitionAt=performance.now();introCopy.drawImage(screen,0,0);
-        loadTrack(i);return;
+        booklet.beginPlayback(i);loadTrack(i);return;
       }
     }
-    showBooklet();
+    stopProgram();
   }
-  media.addEventListener('playing',releaseSound);
-  media.addEventListener('seeked',releaseSound);
+  function stopProgram(){
+    if(!active||phase!=='program')return;
+    session++;phase='menu';playAll=false;cancelAnimationFrame(raf);raf=0;stopMedia();
+    booklet.endPlayback();
+    announce('Music collection booklet.');
+  }
+  function togglePlayback(){
+    if(!active||phase!=='program'||!track)return;
+    if(!media.paused&&!blocked&&!signalError){
+      sourceToken++;silence();media.pause();announce('Paused: '+track.title);syncBooklet();return;
+    }
+    unlockAudio();showResume(false);
+    if(signalError){signalError=false;media.load();}
+    tryPlay();syncBooklet();
+  }
+  function syncBooklet(){
+    if(active&&phase==='program'&&track)booklet.updatePlayback({index:trackIndex,time:media.currentTime||0,paused:media.paused,blocked,error:signalError,frame:screen});
+  }
+  media.addEventListener('playing',()=>{releaseSound();syncBooklet();});
+  media.addEventListener('seeked',()=>{releaseSound();syncBooklet();});
+  media.addEventListener('pause',syncBooklet);
   media.addEventListener('ended',nextTrack);
   media.addEventListener('error',()=>{
     if(!active||!track)return;
     signalError=true;
-    showResume(true);
+    showResume(true);syncBooklet();
     console.warn('Cannot load broadcast:',track.title,media.error?.message);
   });
   resumeButton.addEventListener('click',e=>{
     e.stopPropagation();if(!active||phase!=='program')return;
-    unlockAudio();showResume(false);
-    if(signalError){signalError=false;media.load();}
-    tryPlay();
+    togglePlayback();
   });
   // Original music television credits: generous title-safe margins, sharp white type,
   // subtle station-color accents, and a separate timed trivia cue.
@@ -517,7 +535,7 @@
       const fade=1-ease((now-transitionAt)/680);
       if(fade>0){out.globalAlpha=fade;out.drawImage(introFrame,0,0);out.globalAlpha=1;}
     }
-    revision++;onChange();
+    revision++;onChange();syncBooklet();
   }
   function tick(now){
     raf=0;if(!active)return;
