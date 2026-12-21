@@ -241,7 +241,24 @@
     }
     revision++;onChange();
   }
-  // Only an explicit booklet selection starts media; the ident and booklet stay silent.
+  // The original station sting plays only when the TV is switched on. Music
+  // waits for a booklet selection, and the booklet itself is always silent.
+  const startupSound=document.getElementById('tv-startup');
+  function stopStartup(){
+    if(!startupSound)return;
+    startupSound.pause();
+    try{startupSound.currentTime=0;}catch{}
+  }
+  function playStartup(){
+    if(!startupSound)return;
+    stopStartup();
+    // Called directly inside the TV click (not after the camera animation).
+    const thisSession=session;
+    const playback=startupSound.play();
+    if(playback)playback.catch(err=>{
+      if(active&&phase==='intro'&&session===thisSession)console.warn('TV startup sound:',err.name);
+    });
+  }
   const media=document.getElementById('broadcast-media');
   const status=document.getElementById('broadcast-status');
   const resumeButton=document.getElementById('broadcast-resume');
@@ -318,7 +335,7 @@
   }
   function showBooklet(){
     if(!active)return;
-    session++;phase='menu';cancelAnimationFrame(raf);raf=0;stopMedia();
+    session++;phase='menu';cancelAnimationFrame(raf);raf=0;stopStartup();stopMedia();
     out.fillStyle='#111620';out.fillRect(0,0,W,H);revision++;onChange();
     booklet.open({play:playTrack,returnToMenu:showBooklet,off:()=>document.getElementById('tv-action').click()});
     announce('Music collection booklet. Select a track or play all.');
@@ -516,11 +533,11 @@
     resumeButton.hidden=true;
     if(on){
       phase='intro';start=performance.now();last=-Infinity;
-      booklet.hide();
+      booklet.hide();playStartup();
       draw(reduced.matches?introDuration:0);announce('Broadcast introduction');
       raf=requestAnimationFrame(tick);
     }else{
-      phase='off';booklet.hide();stopMedia();announce('Television off');
+      phase='off';booklet.hide();stopStartup();stopMedia();announce('Television off');
       revision++;onChange();
     }
   }
