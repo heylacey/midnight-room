@@ -203,10 +203,12 @@
     star(80,263,3,gold);star(400,263,3,gold);
     text('PRODUCTION!',240,280,captionFont,pale,captionTracking);
     ctx.restore();
-    const sweep=ease((t-3.75)/1.2);
-    if(sweep>0&&sweep<1){
+    const sweepStart=3.75,sweepTravel=1.48,sweepLinger=.28;
+    const sweep=ease((t-sweepStart)/sweepTravel);
+    const gleam=1-ease((t-sweepStart-sweepTravel)/sweepLinger);
+    if(t>sweepStart&&gleam>0){
       const x=55+sweep*370;
-      ctx.save();ctx.globalCompositeOperation='screen';
+      ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=gleam;
       const flare=ctx.createRadialGradient(x,222,0,x,222,26);
       flare.addColorStop(0,'rgba(255,222,150,.35)');flare.addColorStop(1,'rgba(255,222,150,0)');
       ctx.fillStyle=flare;ctx.fillRect(x-26,196,52,52);star(x,222,13,'#fff3c3');ctx.restore();
