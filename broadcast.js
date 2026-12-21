@@ -108,6 +108,65 @@
     edge.addColorStop(1,'rgba(0,0,0,.5)');
     ctx.fillStyle=edge;ctx.fillRect(0,0,A,B);
   }
+  // Brand invariant: LaceyDaisy's i is always dotted with a white daisy.
+  // The actual font glyph is dotless; the flower is drawn separately at the
+  // position of the conventional dot, measured from the browser's own font.
+  const brandFont='italic bold 57px Georgia, Times New Roman, serif';
+  const brandName='LaceyDa\u0131sy';
+  function brandDot(){
+    const glyph=document.createElement('canvas');glyph.width=80;glyph.height=100;
+    const g=glyph.getContext('2d',{willReadFrequently:true});
+    g.font=brandFont;g.textAlign='left';g.textBaseline='middle';
+    g.fillStyle='#fff';g.fillText('i',20,50);
+    const data=g.getImageData(0,0,80,100).data;
+    let minX=80,maxX=-1,minY=100,maxY=-1;
+    // The first connected row group is the floating tittle, above the stem.
+    for(let y=0;y<100;y++){
+      let occupied=false;
+      for(let x=0;x<80;x++){
+        if(data[(y*80+x)*4+3]>64){
+          occupied=true;minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+          minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+        }
+      }
+      if(!occupied&&maxY>=0)break;
+    }
+    ctx.save();ctx.font=brandFont;
+    const left=240-ctx.measureText(brandName).width/2;
+    const x=left+ctx.measureText('LaceyDa').width+(maxX>=0?(minX+maxX)/2-20:14);
+    const y=222+(maxY>=0?(minY+maxY)/2-50:-33)-1.8;
+    ctx.restore();return [x,y];
+  }
+  const brandFlower=brandDot();
+  function signatureDaisy(x,y,r){
+    // Naturalistic white petals with gently irregular lengths and a warm, textured
+    // yellow pollen center. No emoji, font symbol, or second dot under the flower.
+    ctx.save();ctx.translate(x,y);
+    ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=2;ctx.shadowOffsetY=.8;
+    for(let k=0;k<2;k++){
+      const n=k===0?15:12,outer=k===0?1:.80;
+      for(let i=0;i<n;i++){
+        const a=(i+(k===1?.45:0))*Math.PI*2/n,rr=r*outer*(.91+.11*rnd(i+37*k+11)),w=r*(k===0?.155:.125);
+        ctx.save();ctx.rotate(a);
+        const petal=ctx.createLinearGradient(0,-r*.24,0,-rr);
+        petal.addColorStop(0,'#b7b9aa');petal.addColorStop(.42,k===0?'#dce0d8':'#f2f2e9');petal.addColorStop(1,'#fffdf4');
+        ctx.fillStyle=petal;ctx.beginPath();ctx.moveTo(-w*.38,-r*.22);
+        ctx.bezierCurveTo(-w*1.28,-rr*.52,-w,-rr*.98,0,-rr);
+        ctx.bezierCurveTo(w,-rr*.97,w*1.12,-rr*.52,w*.34,-r*.22);
+        ctx.closePath();ctx.fill();ctx.restore();
+      }
+    }
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    const disk=ctx.createRadialGradient(-r*.09,-r*.1,0,0,0,r*.34);
+    disk.addColorStop(0,'#ffe47c');disk.addColorStop(.55,'#e9ad28');disk.addColorStop(1,'#ab6917');
+    ctx.beginPath();ctx.arc(0,0,r*.34,0,Math.PI*2);ctx.fillStyle=disk;ctx.fill();
+    for(let i=0;i<30;i++){
+      const a=i*2.39996,d=Math.sqrt((i+.5)/30)*r*.28;
+      ctx.fillStyle=i%3===0?'#fff1a1':i%3===1?'#c38b23':'#f7cb55';
+      ctx.beginPath();ctx.arc(Math.cos(a)*d,Math.sin(a)*d,.34,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
   function scene(t){
     background(t);
     const em=ease((t-.9)/1.35);
@@ -131,11 +190,12 @@
     // Broad bevel-like gold lettering, with period-correct offset video ghosting.
     ctx.translate(0,(1-title)*7);
     text('a',240,192,'italic 16px Georgia, serif',pale);
-    const name='LaceyDaisy',font='italic bold 57px Georgia, Times New Roman, serif';
+    const name=brandName,font=brandFont;
     text(name,242,222,font,'#4b4f68');text(name,238.8,222,font,'#785638');
     ctx.shadowColor='#9e753c';ctx.shadowBlur=3;
     text(name,240,222,font,gilding(190,250));
     ctx.shadowBlur=0;
+    signatureDaisy(brandFlower[0],brandFlower[1],10.2);
     ctx.restore();
     ctx.save();ctx.globalAlpha=footer;
     line(80,263,400,263,'#a5814b',.7);
@@ -193,4 +253,5 @@
   reduced.addEventListener('change',()=>{if(active&&reduced.matches){cancelAnimationFrame(raf);raf=0;draw(introDuration);}});
   window.LaceyBroadcast={screen,power,get active(){return active;},get revision(){return revision;},set onChange(fn){onChange=fn;}};
 })();
+
 
