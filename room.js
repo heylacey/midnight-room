@@ -7,6 +7,17 @@ const room = document.getElementById('room');
 const canvas = document.getElementById('view');
 const artButton=document.getElementById('art-action');
 const lampButton=document.getElementById('lamp-action');
+const tvButton=document.getElementById('tv-action');
+const broadcast=window.LaceyBroadcast;
+let tvWanted=false;
+function toggleTV(){
+  tvWanted=!tvWanted;
+  tvButton.setAttribute('aria-pressed',String(tvWanted));
+  tvButton.setAttribute('aria-label',tvWanted?'Turn television off':'Turn television on — play LaceyDaisy intro');
+  room.classList.toggle('tv-lit',tvWanted);
+  broadcast.power(tvWanted);
+}
+tvButton.addEventListener('click',toggleTV);
 const lampFallback=document.getElementById('fallback-lamp');
 const fallback=document.querySelector('.fallback');
 const fallbackArt=document.querySelector('.fallback-art');
@@ -72,6 +83,8 @@ uniform float uLampReady;
 uniform float uLampLevel;
 uniform sampler2D uCabinet;
 uniform float uCabinetReady;
+uniform sampler2D uBroadcast;
+uniform float uTvOn;
 out vec4 outColor;
 
 const vec3 ROOM_MIN=vec3(-3.85,0.,-4.20);
@@ -262,6 +275,11 @@ void main(){
       c+=pool*vec3(.12,.055,.012);
     }
   }
+  // Restrained spill from the TV, mostly on the wall around its bezel.
+  if(uTvOn>.5 && backWall){
+    float sd=rectDistance(vec2(p.x,p.y-1.9175),vec2(1.35,.7675));
+    c+=vec3(.035,.065,.061)*exp(-max(0.,sd)*4.);
+  }
   // Lights hug all four walls, including corners, and move with the camera.
   if(!floorSurface&&!ceilingSurface){
     float width=abs(n.x)>.5?ROOM_MAX.z-ROOM_MIN.z:ROOM_MAX.x-ROOM_MIN.x;
@@ -287,6 +305,11 @@ void main(){
         float glow=exp(-dot((xy-vec2(-.65,.3))*vec2(.93,2.1),(xy-vec2(-.65,.3))*vec2(.93,2.1)));
         c=vec3(.014,.017,.022)+glow*vec3(.026,.028,.030);
         c*=.84+.16*smoothstep(0.,.03,-frame);
+        if(uTvOn>.5){
+          vec2 uv=vec2(xy.x/(2.*1.326)+.5,.5-xy.y/(2.*.7435));
+          vec3 broadcast=texture(uBroadcast,uv).rgb;
+          c=broadcast*(.96+.04*smoothstep(0.,.03,-frame));
+        }
       } else {
         c=vec3(.044,.046,.049);
         c*=.9+.15*max(0.,xy.y);
@@ -424,6 +447,17 @@ function loadLampTexture(unit,uniformName,src){
 }
 loadLampTexture(2,'uLampOff','lamp-off.webp');
 loadLampTexture(3,'uLampOn','lamp-on.webp');
+// Dynamic canvas texture: identical perspective and screen bounds as the TV glass.
+const tvTexture=gl.createTexture(), uTvOn=gl.getUniformLocation(program,'uTvOn');
+gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,tvTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.uniform1i(gl.getUniformLocation(program,'uBroadcast'),5);gl.uniform1f(uTvOn,0);
+let uploadedBroadcast=-1;
+broadcast.onChange=()=>schedule();
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
@@ -485,13 +519,16 @@ function updateControls(){
   const artCorners=[];
   for(const x of [-2.60-.68,-2.60+.68])for(const y of [1.9175-.8255,1.9175+.8255])artCorners.push([x,y,-4.115]);
   placeControl(artButton,artCorners,r,artLoaded);
+  const tvCorners=[];
+  for(const x of [-1.35,1.35])for(const y of [1.15,2.685])tvCorners.push([x,y,-4.065]);
+  placeControl(tvButton,tvCorners,r,!artFocused&&!flight);
   const shadeCorners=[];
   for(const x of [-lampWidth*.5,lampWidth*.5])for(const y of [lampHeight*.715,lampHeight]){
     shadeCorners.push([lampBase[0]+lampRight[0]*x,lampBase[1]+y,lampBase[2]+lampRight[2]*x]);
   }
   placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2&&!artFocused&&!flight);
 }
-for(const button of [artButton,lampButton]){
+for(const button of [artButton,lampButton,tvButton]){
   button.addEventListener('pointerenter',()=>{if(!artFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -505,6 +542,12 @@ function size(){
 }
 function draw(){
   size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform3fv(uCamera,camera);gl.uniform1f(uLampLevel,lampLevel);
+  gl.uniform1f(uTvOn,tvWanted?1:0);
+  if(tvWanted&&uploadedBroadcast!==broadcast.revision){
+    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,tvTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,broadcast.screen);
+    uploadedBroadcast=broadcast.revision;
+  }
   gl.drawArrays(gl.TRIANGLES,0,3);dirty=false;updateControls();
 }
 function frame(time){
