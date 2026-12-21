@@ -24,6 +24,7 @@ Edit `playlist.js` to determine the order of the songs. Each entry has a `title`
   title: "Song title",
   audio: "song.mp3",
   poster: "song-poster.webp",
+  facts: [{ at: 14, duration: 12, text: "An approved behind-the-scenes fact." }],
   // After production, add: video: "song.mp4"
 }
 ```
@@ -33,3 +34,5 @@ An audio-only track plays with an illustrated on-air card, and a finished video 
 The first click unlocks playback, buffering the initial song during the silent introduction. If a browser blocks playback despite that gesture, a Resume broadcast control appears. For Wix, keep the iframe's autoplay permission enabled if the embed settings expose it.
 
 Files placed in this repository can use relative paths. Direct HTTPS MP3 or MP4 URLs can also be entered if they allow cross-origin media access (CORS); links to a web page, streaming-service share link, or private cloud file are not direct media files. For larger music videos, use a suitable media host or Wix-hosted direct media files rather than committing huge video files into the Git repository.
+
+Each song has a title-safe lower-left credit, visible throughout its temporary artwork and at the start and close of completed music videos. Optional `facts` entries specify a timestamp (`at`, seconds from the song's start), display length (`duration`, seconds), and text. Facts appear in a quiet upper-right broadcast panel, separate from the song credit. Only include facts that Lacey has verified or approved; future tracks may have no facts until they are written.

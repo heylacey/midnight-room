@@ -347,14 +347,77 @@
     if(signalError){signalError=false;media.load();}
     tryPlay();
   });
-  function trackTitle(value,x,y,maxWidth){
-    let fontSize=52;
-    out.font='bold '+fontSize+'px Georgia, serif';
-    while(out.measureText(value).width>maxWidth&&fontSize>25){
-      fontSize--;out.font='bold '+fontSize+'px Georgia, serif';
+  // Original music television credits: generous title-safe margins, sharp white type,
+  // subtle station-color accents, and a separate timed trivia cue.
+  function drawCredit(isVideo){
+    if(!track)return;
+    const time=media.currentTime||0,duration=media.duration;
+    const closing=Number.isFinite(duration)&&duration-time<9;
+    if(isVideo&&time>10&&!closing&&!signalError)return;
+    const alpha=isVideo&&!reduced.matches&&!closing?Math.min(1,Math.max(.15,time/.55),Math.max(0,(10-time)/.65)):1;
+    out.save();out.globalAlpha=alpha;
+    const x=44,y=H-87,limit=650;
+    let size=34;
+    out.font='bold '+size+'px Arial, sans-serif';
+    while(out.measureText(track.title).width>limit&&size>20){
+      size--;out.font='bold '+size+'px Arial, sans-serif';
     }
+    const titleWidth=Math.min(limit,out.measureText(track.title).width);
+    const plate=out.createLinearGradient(x-12,0,x+Math.max(250,titleWidth+90),0);
+    plate.addColorStop(0,'rgba(5,9,17,.92)');plate.addColorStop(.78,'rgba(5,9,17,.65)');plate.addColorStop(1,'rgba(5,9,17,0)');
+    out.fillStyle=plate;out.fillRect(x-12,y-13,Math.max(262,titleWidth+102),73);
+    out.fillStyle='#39a5ab';out.fillRect(x,y+1,4,22);
+    out.fillStyle='#e0b66e';out.fillRect(x,y+23,4,16);
+    out.fillStyle='#b96b73';out.fillRect(x,y+39,4,12);
     out.textAlign='left';out.textBaseline='alphabetic';
-    out.fillStyle='#fff2cf';out.fillText(value,x,y);
+    out.font='bold 13px Arial, sans-serif';out.fillStyle='#ebc78d';
+    out.fillText(signalError?'SIGNAL INTERRUPTED':'NOW PLAYING',x+15,y+10);
+    out.font='bold '+size+'px Arial, sans-serif';out.fillStyle='#f9f5e9';
+    out.shadowColor='rgba(0,0,0,.65)';out.shadowBlur=3;out.shadowOffsetY=1;
+    out.fillText(track.title,x+15,y+45,limit);
+    out.restore();
+  }
+  function wrapCue(value,maxWidth){
+    const words=String(value).trim().split(/\s+/),lines=[];
+    let line='';
+    for(const word of words){
+      const next=line?line+' '+word:word;
+      if(line&&out.measureText(next).width>maxWidth){lines.push(line);line=word;}
+      else line=next;
+    }
+    if(line)lines.push(line);
+    return lines;
+  }
+  function drawFact(){
+    if(!track||signalError||blocked||media.paused||media.seeking)return;
+    const time=media.currentTime||0;
+    const cue=(track.facts||[]).find(f=>Number.isFinite(f.at)&&time>=f.at&&time<f.at+(f.duration||12));
+    if(!cue?.text)return;
+    const elapsed=time-cue.at,remaining=(cue.duration||12)-elapsed;
+    const fade=reduced.matches?1:Math.min(ease(elapsed/.42),ease(remaining/.45));
+    if(fade<=0)return;
+    const pad=20,w=358,x=W-w-38,top=36;
+    out.save();out.globalAlpha=fade;
+    out.translate(reduced.matches?0:(1-fade)*16,0);
+    out.font='20px Arial, sans-serif';
+    let rows=wrapCue(cue.text,w-pad*2);
+    // Long notes are fitted rather than extending off screen.
+    let size=20;
+    while(rows.length>5&&size>15){size--;out.font=size+'px Arial, sans-serif';rows=wrapCue(cue.text,w-pad*2);}
+    if(rows.length>5){rows=rows.slice(0,5);rows[4]=rows[4].replace(/\s+\S+$/,'')+'…';}
+    const lineH=size*1.27,h=56+rows.length*lineH;
+    out.shadowColor='rgba(0,0,0,.38)';out.shadowBlur=16;
+    out.fillStyle='rgba(9,19,35,.93)';out.fillRect(x,top,w,h);
+    out.shadowBlur=0;
+    out.fillStyle='#389da7';out.fillRect(x,top,7,h);
+    out.fillStyle='#d8b071';out.fillRect(x+7,top,6,30);
+    out.fillStyle='#d49291';out.fillRect(x+7,top+30,6,12);
+    out.strokeStyle='rgba(228,199,142,.44)';out.lineWidth=1;out.strokeRect(x+.5,top+.5,w-1,h-1);
+    out.textAlign='left';out.textBaseline='alphabetic';
+    out.font='bold 14px Arial, sans-serif';out.fillStyle='#f3d495';out.fillText('DID YOU KNOW?',x+pad+6,top+25);
+    out.fillStyle='#f4f2ec';out.font=size+'px Arial, sans-serif';
+    rows.forEach((row,i)=>out.fillText(row,x+pad+6,top+52+i*lineH,w-pad*2-6));
+    out.restore();
   }
   function disc(cx,cy,r,seconds){
     out.save();out.translate(cx,cy);
@@ -397,11 +460,6 @@
       disc(724,240,192,time);
     }
     if(track){
-      // Classic music television lower third; visually quiet and readable.
-      out.fillStyle='#e2b36d';out.fillRect(44,H-120,4,74);
-      out.fillStyle='#f3d99d';out.font='bold 15px Georgia, serif';out.textAlign='left';out.textBaseline='alphabetic';
-      out.fillText(signalError?'SIGNAL INTERRUPTED':'NOW PLAYING',60,H-100);
-      trackTitle(track.title,60,H-48,poster?.naturalWidth?710:500);
       if(analyser&&spectrum&&!signalError&&!blocked&&!media.paused){
         analyser.getByteFrequencyData(spectrum);
         for(let i=0;i<24;i++){
@@ -418,12 +476,14 @@
     out.globalAlpha=.20;out.drawImage(still,0,0,W,H);out.globalAlpha=1;
   }
   function drawProgram(now){
-    if(track?.video&&media.readyState>=2&&media.videoWidth&&!signalError){
+    const isVideo=Boolean(track?.video&&media.readyState>=2&&media.videoWidth&&!signalError);
+    if(isVideo){
       out.fillStyle='#000';out.fillRect(0,0,W,H);
       const scale=Math.min(W/media.videoWidth,H/media.videoHeight);
       const w=media.videoWidth*scale,h=media.videoHeight*scale;
       out.drawImage(media,(W-w)/2,(H-h)/2,w,h);
     }else drawPlaceholder(now);
+    drawCredit(isVideo);drawFact();
     if(!reduced.matches){
       const fade=1-ease((now-transitionAt)/680);
       if(fade>0){out.globalAlpha=fade;out.drawImage(introFrame,0,0);out.globalAlpha=1;}

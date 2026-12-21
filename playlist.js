@@ -5,7 +5,9 @@ window.LaceyPlaylist = [
   {
     title: "We’re Grand",
     audio: "were-grand.mp3",
-    poster: "were-grand-poster.webp"
+    poster: "were-grand-poster.webp",
+    // Add Lacey-approved timed facts here as we write them together.
+    facts: [],
     // video: "were-grand.mp4"
   }
 ];
