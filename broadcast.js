@@ -6,12 +6,6 @@
   'use strict';
   const screen=document.getElementById('broadcast-screen');
   const out=screen.getContext('2d',{alpha:false});
-  // In-room TV uses the full 16:9 texture; the presentation feed uses
-  // only the active 4:3 image. Future widescreen videos can use the
-  // entire presentation canvas, preserving their natural aspect ratio.
-  const presentation=document.getElementById('broadcast-output');
-  const present= presentation.getContext('2d',{alpha:false});
-  presentation.width=720;presentation.height=540;
   const W=screen.width=960,H=screen.height=540;
   const raster=document.createElement('canvas');raster.width=480;raster.height=360;
   const ctx=raster.getContext('2d',{alpha:false});
@@ -21,7 +15,7 @@
   const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
   const ease=n=>{n=clamp(n,0,1);return n*n*(3-2*n);};
   const rnd=seed=>{const n=Math.sin(seed*91.713+21.91)*43758.5453;return n-Math.floor(n);};
-  let active=false,start=0,raf=0,last=-Infinity,revision=0,elapsed=0,onChange=()=>{};
+  let active=false,start=0,raf=0,last=-Infinity,revision=0,onChange=()=>{};
   const introDuration=6.1;
   const still=document.createElement('canvas');still.width=A;still.height=B;
   const grain=still.getContext('2d'),pixels=grain.createImageData(A,B);
@@ -29,8 +23,6 @@
     const v=rnd(i+3);pixels.data[i*4]=pixels.data[i*4+1]=pixels.data[i*4+2]=v>.5?255:0;pixels.data[i*4+3]=Math.floor(36*rnd(i+503));
   }
   grain.putImageData(pixels,0,0);
-  const wallpaper=new Image();wallpaper.src='royal-damask.webp';
-  wallpaper.onload=()=>{if(active&&reduced.matches)draw(introDuration);};
   function line(x1,y1,x2,y2,color,width=1){
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
   }
@@ -70,24 +62,51 @@
     star(x,y-r*1.48,r*.17,pale);star(x+r*1.48,y,r*.13,gold);star(x-r*1.48,y,r*.13,gold);
   }
   function background(t){
-    ctx.fillStyle=navy;ctx.fillRect(0,0,A,B);
-    if(wallpaper.complete&&wallpaper.naturalWidth){
-      ctx.save();ctx.globalAlpha=.24;const step=142;
-      for(let y=0;y<B;y+=step)for(let x=0;x<A;x+=step)ctx.drawImage(wallpaper,x,y,step,step);
-      ctx.restore();
+    // An original analog broadcast graphic, not a room texture.
+    const base=ctx.createLinearGradient(0,0,190,B);
+    base.addColorStop(0,'#090a24');
+    base.addColorStop(.43,'#172d59');
+    base.addColorStop(.72,'#1c173d');
+    base.addColorStop(1,'#080b1e');
+    ctx.fillStyle=base;ctx.fillRect(0,0,A,B);
+    // A softly lit cobalt studio field, with a little period video color separation.
+    const blue=ctx.createRadialGradient(185,118,6,185,118,255);
+    blue.addColorStop(0,'rgba(49,107,168,.53)');
+    blue.addColorStop(.56,'rgba(22,54,102,.18)');
+    blue.addColorStop(1,'rgba(10,12,39,0)');
+    ctx.fillStyle=blue;ctx.fillRect(0,0,A,B);
+    const arrive=ease((t-.28)/1.3),shift=(1-arrive)*260;
+    // Large diagonal ribbon edges evoke eighties station graphics and stay out of the lettering.
+    ctx.save();ctx.globalAlpha=arrive;
+    const colors=['#176b85','#36b7bf','#e9b863','#ca6a73'];
+    const widths=[17,5,4,9];
+    function streak(x,y,x2,y2){
+      let d=0;
+      for(let i=0;i<colors.length;i++){
+        ctx.shadowColor=colors[i];ctx.shadowBlur=i===1?6:2;
+        line(x,y+d,x2,y2+d,colors[i],widths[i]);
+        d+=(widths[i]+(widths[i+1]||0))*.5+3;
+      }
     }
-    const light=ctx.createRadialGradient(A/2,B*.49,12,A/2,B*.52,285);
-    light.addColorStop(0,'rgba(39,54,68,.73)');light.addColorStop(.62,'rgba(7,18,28,.15)');light.addColorStop(1,'rgba(0,4,10,.77)');ctx.fillStyle=light;ctx.fillRect(0,0,A,B);
-    const border=ease((t-.55)/1.1);
-    ctx.save();ctx.globalAlpha=border*.82;
-    ctx.strokeStyle='#b28c55';ctx.lineWidth=.7;ctx.strokeRect(19,17,A-38,B-34);
-    ctx.strokeStyle='#6d573b';ctx.strokeRect(23,21,A-46,B-42);
-    for(const x of [27,A-27])for(const y of [25,B-25]){
-      star(x,y,8,gold);
-      const sx=x<A/2?1:-1,sy=y<B/2?1:-1;
-      line(x+sx*11,y,x+sx*44,y,gold,.75);line(x,y+sy*11,x,y+sy*25,gold,.75);
-    }
+    // Bands traverse the corners during tune-in, leaving generous open space around the logo.
+    streak(-80-shift,-38,-80-shift+220,31);
+    streak(345+shift,338,565+shift,407);
+    ctx.shadowBlur=0;
+    // The familiar horizontal line produced by a vintage video character generator.
+    const horizon=ctx.createLinearGradient(0,0,A,0);
+    horizon.addColorStop(0,'rgba(90,192,216,0)');
+    horizon.addColorStop(.23,'rgba(59,153,202,.22)');
+    horizon.addColorStop(.52,'rgba(125,159,213,.1)');
+    horizon.addColorStop(.8,'rgba(116,94,168,.16)');
+    horizon.addColorStop(1,'rgba(170,120,190,0)');
+    ctx.fillStyle=horizon;ctx.fillRect(0,154,A,1);ctx.fillRect(0,157,A,1);
     ctx.restore();
+    // Dark edge falloff produces a soft phosphor-screen feel.
+    const edge=ctx.createRadialGradient(240,180,92,240,180,300);
+    edge.addColorStop(0,'rgba(0,0,0,0)');
+    edge.addColorStop(.64,'rgba(0,0,0,.03)');
+    edge.addColorStop(1,'rgba(0,0,0,.5)');
+    ctx.fillStyle=edge;ctx.fillRect(0,0,A,B);
   }
   function scene(t){
     background(t);
@@ -133,7 +152,6 @@
     }
   }
   function draw(t){
-    elapsed=t;
     out.fillStyle='#03060a';out.fillRect(0,0,W,H);
     const X=120,WW=720;
     if(t<.23){
@@ -160,7 +178,6 @@
       vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(.67,'rgba(0,0,0,.04)');vignette.addColorStop(1,'rgba(0,0,0,.39)');out.fillStyle=vignette;out.fillRect(X,0,WW,H);
       out.restore();
     }
-    present.drawImage(screen,120,0,720,540,0,0,presentation.width,presentation.height);
     revision++;onChange();
   }
   function tick(now){
@@ -171,8 +188,9 @@
   function power(on){
     active=on;cancelAnimationFrame(raf);raf=0;screen.hidden=!on;
     if(on){start=performance.now();last=-Infinity;draw(reduced.matches?introDuration:0);if(!reduced.matches)raf=requestAnimationFrame(tick);}
-    else{elapsed=0;revision++;onChange();}
+    else{revision++;onChange();}
   }
   reduced.addEventListener('change',()=>{if(active&&reduced.matches){cancelAnimationFrame(raf);raf=0;draw(introDuration);}});
-  window.LaceyBroadcast={screen,power,get active(){return active;},get elapsed(){return elapsed;},get duration(){return introDuration;},get revision(){return revision;},set onChange(fn){onChange=fn;}};
+  window.LaceyBroadcast={screen,power,get active(){return active;},get revision(){return revision;},set onChange(fn){onChange=fn;}};
 })();
+
