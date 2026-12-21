@@ -6,6 +6,12 @@
   'use strict';
   const screen=document.getElementById('broadcast-screen');
   const out=screen.getContext('2d',{alpha:false});
+  // In-room TV uses the full 16:9 texture; the presentation feed uses
+  // only the active 4:3 image. Future widescreen videos can use the
+  // entire presentation canvas, preserving their natural aspect ratio.
+  const presentation=document.getElementById('broadcast-output');
+  const present= presentation.getContext('2d',{alpha:false});
+  presentation.width=720;presentation.height=540;
   const W=screen.width=960,H=screen.height=540;
   const raster=document.createElement('canvas');raster.width=480;raster.height=360;
   const ctx=raster.getContext('2d',{alpha:false});
@@ -15,7 +21,7 @@
   const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
   const ease=n=>{n=clamp(n,0,1);return n*n*(3-2*n);};
   const rnd=seed=>{const n=Math.sin(seed*91.713+21.91)*43758.5453;return n-Math.floor(n);};
-  let active=false,start=0,raf=0,last=-Infinity,revision=0,onChange=()=>{};
+  let active=false,start=0,raf=0,last=-Infinity,revision=0,elapsed=0,onChange=()=>{};
   const introDuration=6.1;
   const still=document.createElement('canvas');still.width=A;still.height=B;
   const grain=still.getContext('2d'),pixels=grain.createImageData(A,B);
@@ -127,6 +133,7 @@
     }
   }
   function draw(t){
+    elapsed=t;
     out.fillStyle='#03060a';out.fillRect(0,0,W,H);
     const X=120,WW=720;
     if(t<.23){
@@ -153,6 +160,7 @@
       vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(.67,'rgba(0,0,0,.04)');vignette.addColorStop(1,'rgba(0,0,0,.39)');out.fillStyle=vignette;out.fillRect(X,0,WW,H);
       out.restore();
     }
+    present.drawImage(screen,120,0,720,540,0,0,presentation.width,presentation.height);
     revision++;onChange();
   }
   function tick(now){
@@ -163,8 +171,8 @@
   function power(on){
     active=on;cancelAnimationFrame(raf);raf=0;screen.hidden=!on;
     if(on){start=performance.now();last=-Infinity;draw(reduced.matches?introDuration:0);if(!reduced.matches)raf=requestAnimationFrame(tick);}
-    else{revision++;onChange();}
+    else{elapsed=0;revision++;onChange();}
   }
   reduced.addEventListener('change',()=>{if(active&&reduced.matches){cancelAnimationFrame(raf);raf=0;draw(introDuration);}});
-  window.LaceyBroadcast={screen,power,get active(){return active;},get revision(){return revision;},set onChange(fn){onChange=fn;}};
+  window.LaceyBroadcast={screen,power,get active(){return active;},get elapsed(){return elapsed;},get duration(){return introDuration;},get revision(){return revision;},set onChange(fn){onChange=fn;}};
 })();

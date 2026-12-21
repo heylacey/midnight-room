@@ -9,11 +9,28 @@ const artButton=document.getElementById('art-action');
 const lampButton=document.getElementById('lamp-action');
 const tvButton=document.getElementById('tv-action');
 const broadcast=window.LaceyBroadcast;
+const stage=document.getElementById('broadcast-stage');
+let onBroadcastChange=()=>{};
+const entryStart=4.55;
+function entryProgress(){
+  return Math.max(0,Math.min(1,(broadcast.elapsed-entryStart)/(broadcast.duration-entryStart)));
+}
+function curve(t){return t*t*(3-2*t);}
+function syncPresentation(){
+  const t=tvFocused?entryProgress():0;
+  // The first part of the move is real camera travel. A last gentle blend
+  // replaces the remaining bezel/walls with the independent video feed.
+  const blend=curve(Math.max(0,Math.min(1,(t-.53)/.47)));
+  stage.style.opacity=String(blend);
+  room.classList.toggle('tv-entering',tvFocused&&t>0);
+  room.classList.toggle('tv-screen',tvFocused&&t>=.9);
+}
+broadcast.onChange=()=>{syncPresentation();onBroadcastChange();};
 let tvWanted=false,tvFocused=false,onTvChange=()=>{resizeFallbackTV();};
 function toggleTV(){
   tvWanted=!tvWanted;
   tvButton.setAttribute('aria-pressed',String(tvWanted));
-  tvButton.setAttribute('aria-label',tvWanted?'Turn television off':'Turn television on — play LaceyDaisy intro');
+  tvButton.setAttribute('aria-label',tvWanted?'Turn television off and return to the room':'Turn television on — play LaceyDaisy intro');
   room.classList.toggle('tv-lit',tvWanted);
   tvFocused=tvWanted;
   room.classList.toggle('tv-focused',tvFocused);
@@ -56,6 +73,11 @@ function resizeFallbackTV(){
   fallback.style.setProperty('--tv-y',(r.height*.5-centerY*scale)+'px');
   room.style.setProperty('--tv-hit-w',w*scale+'px');
   room.style.setProperty('--tv-hit-h',h*scale+'px');
+  const innerW=Math.max(1,w-6)*.75,innerH=Math.max(1,h-6);
+  const enterScale=Math.min(r.width/innerW,r.height/innerH);
+  fallback.style.setProperty('--tv-enter-scale',enterScale);
+  fallback.style.setProperty('--tv-enter-x',(r.width*.5-centerX*enterScale)+'px');
+  fallback.style.setProperty('--tv-enter-y',(r.height*.5-centerY*enterScale)+'px');
 }
 let onArtChange=()=>{
   resizeFallbackApproach();
@@ -476,7 +498,7 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.uniform1i(gl.getUniformLocation(program,'uBroadcast'),5);gl.uniform1f(uTvOn,0);
 let uploadedBroadcast=-1;
-broadcast.onChange=()=>schedule();
+onBroadcastChange=()=>schedule();
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
@@ -502,6 +524,19 @@ function closeTV(){
   const ty=clamp(.79/aspect,.36,.64);
   const distance=Math.max(2.70/(2*ty*aspect*.88),1.535/(2*ty*.82),1.05);
   return [0,tvCenter[1],Math.min(3.72,tvCenter[2]+distance)];
+}
+function insideTV(){
+  const r=room.getBoundingClientRect(),aspect=Math.max(.1,r.width/Math.max(1,r.height));
+  const ty=clamp(.79/aspect,.36,.64);
+  // Match the projected 4:3 title area to the full-screen presentation
+  // canvas exactly. The actual media is never stretched or cropped.
+  const distance=Math.max((2.652*.75)/(2*ty*aspect),1.487/(2*ty));
+  return [0,tvCenter[1],Math.min(3.72,tvCenter[2]+distance)];
+}
+function focusTV(){
+  const t=curve(entryProgress());
+  const near=closeTV(),inside=insideTV();
+  return near.map((v,i)=>mix(v,inside[i],t));
 }
 function aimAtTV(pos){
   const dx=tvCenter[0]-pos[0],dy=tvCenter[1]-pos[1],dz=tvCenter[2]-pos[2];
@@ -558,7 +593,10 @@ function updateControls(){
   placeControl(artButton,artCorners,r,artLoaded&&!tvFocused&&flight?.kind!=='tv');
   const tvCorners=[];
   for(const x of [-1.35,1.35])for(const y of [1.15,2.685])tvCorners.push([x,y,-4.065]);
-  placeControl(tvButton,tvCorners,r,!artFocused&&(!flight||flight.kind==='tv'));
+  if(tvFocused&&room.classList.contains('tv-screen')){
+    tvButton.hidden=false;
+    Object.assign(tvButton.style,{left:'0px',top:'0px',width:'100%',height:'100%'});
+  }else placeControl(tvButton,tvCorners,r,!artFocused&&(!flight||flight.kind==='tv'));
   const shadeCorners=[];
   for(const x of [-lampWidth*.5,lampWidth*.5])for(const y of [lampHeight*.715,lampHeight]){
     shadeCorners.push([lampBase[0]+lampRight[0]*x,lampBase[1]+y,lampBase[2]+lampRight[2]*x]);
@@ -594,7 +632,7 @@ function frame(time){
   if(flight){
     const progress=reduced.matches?1:clamp((time-flight.start)/flight.duration,0,1);
     const travel=smooth(progress);
-    const end=flight.approach?(flight.kind==='tv'?closeTV():closeCamera()):homeCamera;
+    const end=flight.approach?(flight.kind==='tv'?focusTV():closeCamera()):homeCamera;
     camera=flight.position.map((value,i)=>mix(value,end[i],travel));
     if(flight.approach){
       // Turn toward the artwork first, then actually move toward it in the 3D room.
@@ -606,7 +644,7 @@ function frame(time){
     targetYaw=yaw;targetPitch=pitch;
     if(progress===1){flight=null;}else cameraMoving=true;
   }else if(tvFocused){
-    camera=closeTV();[yaw,pitch]=aimAtTV(camera);targetYaw=yaw;targetPitch=pitch;
+    camera=focusTV();[yaw,pitch]=aimAtTV(camera);targetYaw=yaw;targetPitch=pitch;
   }else if(artFocused){
     // Maintain an uncropped close-up after a viewport resize.
     camera=closeCamera();[yaw,pitch]=aimAtArt(camera);
