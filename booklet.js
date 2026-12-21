@@ -56,13 +56,13 @@
   }
   function row(i){
     const t=tracks[i],b=button('booklet-track','',()=>go({kind:'track',page:i},1),number(i)+'. '+t.title+(ready(t)?', recording available':', recording pending'));
-    b.append(el('span','track-number',number(i)),el('span','track-name',t.title),el('span','track-availability',ready(t)?'▶':'›'));
+    b.append(el('span','track-number',number(i)),el('span','track-name',t.title));
     return b;
   }
   function contentsPage(start,end,dark){
     const p=el('section','paper-page contents-page'+(dark?' ink-page':''));
     const h=el('header','paper-head');
-    h.append(el('div','printed-heading',start===0?'Contents':'Track list'),el('span','printed-kicker',number(start)+' — '+number(end-1)));
+    h.append(el('div','printed-heading',start===0?'The tracks':'Continued'),el('span','printed-kicker',number(start)+'–'+number(end-1)));
     p.append(h);
     const list=el('div','booklet-tracks');
     for(let i=start;i<end;i++)list.append(row(i));
@@ -125,10 +125,11 @@
     const middle=el('div','toolbar-middle');
     if(view.kind==='cover'){
       middle.append(button('toolbar-label open-label','Open booklet',()=>move(1)));
-    }else{
+    }else if(view.kind==='track'){
       middle.append(button('toolbar-label','Contents',showContents));
-      const count=view.kind==='track'?number(view.page)+' / '+tracks.length:'TRACK LIST';
-      middle.append(el('small','page-count',count));
+      middle.append(el('small','page-count',number(view.page)+' / '+tracks.length));
+    }else if(compact){
+      middle.append(el('small','page-count',(view.page+1)+' / '+indexCount()));
     }
     const actions=el('div','toolbar-group toolbar-actions');
     const first=tracks.findIndex(ready),all=button('toolbar-label play-all','▶ Play all',()=>{if(first>=0)onPlay(first,true);});
@@ -236,7 +237,7 @@
   });
   addEventListener('resize',position);
   if(window.ResizeObserver)new ResizeObserver(position).observe(tv);
-  // Load the photographic cover before the TV is activated.
-  const preload=new Image();preload.src='booklet-cover.webp';
+  // Preload the cover and photographed paper stock before the TV is activated.
+  const preloads=['booklet-cover.webp','booklet-paper-spread.webp','booklet-paper-cream.webp'].map(src=>{const img=new Image();img.src=src;return img;});
   window.LaceyBooklet={open,hide,showPlaying,position};
 })();

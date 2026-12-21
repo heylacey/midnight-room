@@ -174,3 +174,102 @@
 
 .cover-unfold .cover-backing{background:#162530}
 .cover-unfold .turn-face>.closed-cover{box-shadow:none;cursor:default;width:100%;height:100%;border-radius:0;pointer-events:none}
+
+/* Photographed 90s liner notes. The photograph itself contains the paper grain,
+   faded ink, frayed corners, staples, layers of paper, and the central fold.
+   The track typography is live ink, not a bank of interface controls. */
+#booklet-stage{
+  background:radial-gradient(ellipse at 50% 37%,#1b2a33,#0d151c 78%);
+}
+.booklet-spread.contents-spread{
+  background:transparent;
+  box-shadow:0 13px 29px #0009;
+  border-radius:5px;
+}
+.contents-spread::after{display:none}
+.paper-page.contents-page,.paper-page.contents-page:nth-child(2){
+  background:#e2cfab url('booklet-paper-spread.webp') left center/200% 100% no-repeat;
+  border:0;
+  color:#34312a;
+  padding:164px 24px 23px 27px;
+}
+.paper-page.contents-page.ink-page,.paper-page.contents-page.ink-page:nth-child(2){
+  background:#183b43 url('booklet-paper-spread.webp') right center/200% 100% no-repeat;
+  color:#e6d8b8;
+  padding:158px 44px 24px 28px;
+}
+.contents-page .paper-head{
+  border:0;padding:0;margin:0 0 11px;
+  align-items:center;
+  justify-content:space-between;
+}
+.contents-page .printed-heading{
+  font:italic 21px/1.1 Georgia,'Times New Roman',serif;
+  letter-spacing:-.55px;color:#514334;
+}
+.contents-page.ink-page .printed-heading{color:#e5d1ad}
+.contents-page .printed-kicker{
+  font:400 10px/1.2 'Courier New',monospace;
+  letter-spacing:.6px;color:#826a47;
+}
+.contents-page.ink-page .printed-kicker{color:#c7b696}
+.contents-page .booklet-tracks{
+  flex:1;justify-content:flex-start;gap:0;
+}
+.contents-page .booklet-track{
+  grid-template-columns:25px minmax(0,1fr);
+  gap:6px;align-items:baseline;
+  flex:0 0 auto;
+  min-height:25px;padding:3px 0 2px;
+  border:0;background:none;
+  color:inherit;
+  font:normal 16.75px/1.12 Georgia,'Times New Roman',serif;
+  letter-spacing:-.15px;
+  text-shadow:.25px .25px currentColor;
+}
+.contents-page .track-number{
+  font:400 11px/1.2 'Courier New',monospace;
+  color:#8a6645;text-shadow:none;
+}
+.contents-page.ink-page .track-number{color:#c4ae86}
+.contents-page .booklet-track:hover,.contents-page .booklet-track:focus-visible{
+  background:none;outline:none;
+}
+.contents-page .booklet-track:hover .track-name,.contents-page .booklet-track:focus-visible .track-name{
+  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;
+}
+.contents-page .booklet-track:focus-visible{outline:1px dotted currentColor;outline-offset:2px}
+.contents-page .paper-foot{
+  margin-top:4px;border:0;padding:0;
+  min-height:19px;
+}
+.contents-page .paper-foot .booklet-wordmark{font-size:17px;color:#594836}
+.contents-page .paper-foot .brand-flower{transform:translate(-50%,-50%) scale(.46)}
+.contents-page .print-edition{font:400 9px/1.1 'Courier New',monospace;letter-spacing:1px;color:#c3b087}
+.contents-page .printed-page-number{opacity:.65;font-size:10px}
+/* Same actual paper stock on the song/lyric pages, with their own artwork. */
+.paper-page.track-cover,.paper-page.track-notes,.paper-page.track-notes:nth-child(2){
+  background:#decca9 url('booklet-paper-cream.webp') center/100% 100% no-repeat;
+  border:0;
+}
+.track-spread{box-shadow:0 2px #bfae8e,0 4px #958164,0 6px #ad9b7e,0 13px 25px #0009}
+.track-cover .track-art{border:5px solid #e7d7b7;box-shadow:0 1px 5px #30221455;transform:rotate(-.35deg)}
+.track-notes .notes-head,.track-notes .paper-foot{border-color:#9b805c5c}
+.track-notes .notes-heading{font-size:26px}
+.track-notes .note-status{color:#6d5d43}
+.paper-play{background:transparent;border:0;border-bottom:1px solid #675740;color:#584731;padding:5px 2px}
+.paper-play:hover,.paper-play:focus-visible{background:#8b75521a;outline:1px dotted #705c40}
+.turn-control{border:0}
+.toolbar-label:hover,.turn-control:hover{background:none;outline:none;text-decoration:underline;text-underline-offset:3px}
+.toolbar-label:focus-visible,.turn-control:focus-visible{background:none;outline:1px dotted currentColor}
+.compact .paper-page.contents-page,.compact .paper-page.contents-page:nth-child(2){
+  padding:91px 25px 14px 29px;
+}
+.compact .paper-page.contents-page.ink-page,.compact .paper-page.contents-page.ink-page:nth-child(2){
+  padding:67px 84px 15px 30px;
+}
+.compact .contents-page .paper-head{margin-bottom:4px;padding:0}
+.compact .contents-page .printed-heading{font-size:19px}
+.compact .contents-page .booklet-track{font-size:19px;grid-template-columns:27px minmax(0,1fr);min-height:24px;padding:2px 0}
+.compact .contents-page .paper-foot{margin-top:3px;min-height:17px;padding:0}
+.compact .contents-page .paper-foot .booklet-wordmark{font-size:15px}
