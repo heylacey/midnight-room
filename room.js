@@ -17,7 +17,20 @@ const bookColors=['#8a2021','#ad7916','#06535b','#4a5b2c','#a05d57','#a44b1e','#
 const spineEdges=[0,.117,.229,.341,.450,.557,.665,.775,.888,1];
 const shelf={x:.236,y:.2455,w:.528,h:.1155};
 let cabinetFocused=false,onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
-let onBookOpen=()=>{}, lastBook=null;
+let onBookOpen=()=>{},onBookSelectionChanged=()=>{},removedSpine=null;
+const shelfLeft=document.querySelector('.cabinet-books'),shelfRight=document.querySelector('.cabinet-books-right');
+function selectSpine(index){
+  removedSpine=index;
+  room.classList.toggle('book-selected',index!==null);
+  if(index===null){
+    shelfLeft.style.clipPath='none';shelfRight.hidden=true;
+  }else{
+    shelfLeft.style.clipPath='inset(0 '+((1-spineEdges[index])*100)+'% 0 0)';
+    shelfRight.style.clipPath='inset(0 0 0 '+(spineEdges[index+1]*100)+'%)';
+    shelfRight.hidden=false;
+  }
+  onBookSelectionChanged();
+}
 function setCabinetFocus(value){
   cabinetFocused=value;room.classList.toggle('cabinet-focused',value);
   cabinetReturn.hidden=!value;cabinetButton.setAttribute('aria-pressed',String(value));
@@ -31,21 +44,15 @@ const bookButtons=bookTitles.map((title,i)=>{
   button.setAttribute('aria-label','Open '+title);button.title=title;
   button.addEventListener('click',()=>{
     if(tvFocused||artFocused||bookReader.open)return;
-    lastBook=button;onBookOpen();
-    document.getElementById('virtue-title').textContent=title;
-    const book=bookReader.querySelector('.virtue-book');
-    const width=spineEdges[i+1]-spineEdges[i];
-    book.style.setProperty('--book-cloth',bookColors[i]);book.style.setProperty('--book-ink',bookColors[i]);
-    book.style.setProperty('--spine-ratio',String(width*2));
-    book.style.setProperty('--spine-size',100/width+'%');
-    book.style.setProperty('--spine-position',100*spineEdges[i]/(1-width)+'%');
-    bookReader.showModal();
+    onBookOpen();
+    window.VirtueReader.take({
+      title,color:bookColors[i],left:spineEdges[i],right:spineEdges[i+1],
+      source:button,
+      onRemove:()=>selectSpine(i),onRestore:()=>selectSpine(null)
+    });
   });
   document.getElementById('virtue-spines').append(button);return button;
 });
-document.getElementById('virtue-close').addEventListener('click',()=>bookReader.close());
-bookReader.addEventListener('click',e=>{if(e.target===bookReader)bookReader.close();});
-bookReader.addEventListener('close',()=>lastBook?.focus({preventScroll:true}));
 function resizeFallbackBooks(){
   if(room.classList.contains('ready'))return;
   const r=room.getBoundingClientRect(),c=document.querySelector('.fallback-cabinet');
@@ -164,6 +171,7 @@ uniform sampler2D uCabinet;
 uniform float uCabinetReady;
 uniform sampler2D uBooks;
 uniform float uBooksReady;
+uniform vec2 uMissingSpine;
 uniform sampler2D uBroadcast;
 uniform float uTvOn;
 out vec4 outColor;
@@ -439,7 +447,9 @@ void main(){
         vec2 buv=(uv-vec2(.236,.2455))/vec2(.528,.1155);
         if(uBooksReady>.5 && all(greaterThanEqual(buv,vec2(0.))) && all(lessThanEqual(buv,vec2(1.)))){
           vec4 books=texture(uBooks,buv);
-          c=mix(c,books.rgb*vec3(.96,.93,.89),books.a);
+          // A selected volume leaves an actual gap until it is returned.
+          if(buv.x<uMissingSpine.x || buv.x>uMissingSpine.y)
+            c=mix(c,books.rgb*vec3(.96,.93,.89),books.a);
         }
       }
     }
@@ -572,6 +582,7 @@ onCabinetChange=()=>{
   flight={kind:'cabinet',approach,start:performance.now(),duration:approach?1500:1300,position:camera.slice(),yaw,pitch};schedule();
 };
 onBookOpen=()=>{targetYaw=yaw;targetPitch=pitch;drag=null;};
+onBookSelectionChanged=()=>{if(loaded)draw();};
 
 const lampBase=[-3.34,.002,-3.54],lampWidth=.625,lampHeight=2.06;
 const lampNorm=Math.hypot(-lampBase[0],homeCamera[2]-lampBase[2]);
@@ -675,7 +686,7 @@ function size(){
   gl.viewport(0,0,w,h);
 }
 function draw(){
-  size();gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform3fv(uCamera,camera);gl.uniform1f(uLampLevel,lampLevel);
+  size();gl.uniform2f(uMissingSpine,removedSpine===null?-2:spineEdges[removedSpine],removedSpine===null?-1:spineEdges[removedSpine+1]);gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform3fv(uCamera,camera);gl.uniform1f(uLampLevel,lampLevel);
   gl.uniform1f(uTvOn,tvWanted?1:0);
   if(tvWanted&&uploadedBroadcast!==broadcast.revision){
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,tvTexture);
@@ -796,7 +807,8 @@ cabinetImage.onload=()=>{
 };
 cabinetImage.onerror=()=>console.error('Midnight Room: cabinet unavailable');
 cabinetImage.src='display-cabinet.webp';
-const booksTexture=gl.createTexture(),uBooksReady=gl.getUniformLocation(program,'uBooksReady');
+const booksTexture=gl.createTexture(),uBooksReady=gl.getUniformLocation(program,'uBooksReady'),uMissingSpine=gl.getUniformLocation(program,'uMissingSpine');
+gl.uniform2f(uMissingSpine,-2,-1);
 gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,booksTexture);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
