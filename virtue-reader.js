@@ -14,17 +14,22 @@ const verso=dialog.querySelector('.verso-page');
 const next=document.getElementById('virtue-next');
 const prev=document.getElementById('virtue-prev');
 const close=document.getElementById('virtue-close');
+// Three atlas images contain real photographed-style front-board art instead of CSS text.
+const coverFiles=['virtue-covers-1.webp','virtue-covers-2.webp','virtue-covers-3.webp'];
+const volumeNames=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
+const preloads=coverFiles.map(src=>{const image=new Image();image.src=src;return image;});
+const edgePreload=new Image();edgePreload.src='virtue-page-edges.webp';
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-let active=null,stage='shelf',width=340,height=493,depth=92,openScale=1;
+let active=null,stage='shelf',width=340,height=493,depth=92,board=3,openScale=1;
 let frozen=false;
 const transform=(x,y,scale)=>`translate3d(${x}px,${y}px,0) scale(${scale})`;
-const closedAngle='rotateX(-2deg) rotateY(-4deg)';
+const closedAngle='rotateX(-1.8deg) rotateY(-2.5deg)';
 const openAngle='rotateX(0deg) rotateY(0deg)';
 const spineAngle='rotateX(0deg) rotateY(90deg)';
 const hingeClosed=()=>`translateZ(${depth/2}px) rotateY(0deg)`;
 const hingeOpen=()=>`translateZ(${-depth/2}px) rotateY(-180deg)`;
-const leafClosed=()=>`translateZ(${depth/2-3}px) rotateY(0deg)`;
-const leafOpen=()=>`translateZ(${depth/2-3}px) rotateY(-180deg)`;
+const leafClosed=()=>`translateZ(${depth/2-board-1}px) rotateY(0deg)`;
+const leafOpen=()=>`translateZ(${depth/2-board-1}px) rotateY(-180deg)`;
 function setStage(value){
   stage=value;dialog.dataset.stage=value;
   const steady=['cover','title','story'].includes(value);
@@ -46,16 +51,21 @@ function dimensions(){
   const v=view();
   height=Math.max(100,Math.min(v.height*.77,v.width*.85/.69,720));
   width=height*.69;
+  board=Math.max(2,Math.min(6,width*.009));
   depth=height*(active.right-active.left)*2;
   openScale=Math.min(1,v.width*.89/(width*2));
   const titleScale=active.title.length>10?.105:active.title.length>8?.122:.153;
   carrier.style.setProperty('--w',width+'px');
   carrier.style.setProperty('--h',height+'px');
   carrier.style.setProperty('--d',depth+'px');
+  carrier.style.setProperty('--board',board+'px');
   carrier.style.setProperty('--title-size',width*titleScale+'px');
   const frac=active.right-active.left;
   carrier.style.setProperty('--spine-size',100/frac+'%');
   carrier.style.setProperty('--spine-position',100*active.left/(1-frac)+'%');
+  const coverIndex=Math.max(0,volumeNames.indexOf(active.title));
+  carrier.style.setProperty('--cover-art',`url("${coverFiles[Math.floor(coverIndex/3)]}")`);
+  carrier.style.setProperty('--cover-position',(coverIndex%3)*50+'%');
   carrier.style.setProperty('--cloth',active.color);
   carrier.style.setProperty('--ink',active.color);
 }
@@ -121,14 +131,14 @@ async function openCover(){
   await Promise.all([
     motion(carrier,[coverPosition(),spreadPosition()],880),
     motion(solid,[closedAngle,openAngle],880),
-    motion(cover,[hingeClosed(),`translateZ(${depth/2-2}px) rotateY(-88deg)`,hingeOpen()],880,'cubic-bezier(.28,.06,.23,1)')
+    motion(cover,[hingeClosed(),`translateZ(${depth/2-board-1}px) rotateY(-88deg)`,hingeOpen()],880,'cubic-bezier(.28,.06,.23,1)')
   ]);
   finish('title',titlePage);
 }
 async function turn(forward){
   if(frozen||stage!==(forward?'title':'story'))return;
   frozen=true;setStage('turning');markFace();
-  const mid=`translateZ(${depth/2-2}px) rotateY(-90deg)`;
+  const mid=`translateZ(${depth/2-board-1}px) rotateY(-90deg)`;
   await motion(leaf,forward?[leafClosed(),mid,leafOpen()]:[leafOpen(),mid,leafClosed()],760,'cubic-bezier(.3,.05,.25,1)');
   finish(forward?'story':'title',forward?prev:titlePage);
 }
@@ -138,7 +148,7 @@ async function shutCover(){
   await Promise.all([
     motion(carrier,[spreadPosition(),coverPosition()],720),
     motion(solid,[openAngle,closedAngle],720),
-    motion(cover,[hingeOpen(),`translateZ(${depth/2-2}px) rotateY(-92deg)`,hingeClosed()],720)
+    motion(cover,[hingeOpen(),`translateZ(${depth/2-board-1}px) rotateY(-92deg)`,hingeClosed()],720)
   ]);
   finish('cover',front);
 }
@@ -149,7 +159,7 @@ async function returnBook(){
   if(was==='story')await motion(leaf,[leafOpen(),leafClosed()],400);
   if(was==='title'||was==='story'){
     await Promise.all([
-      motion(cover,[hingeOpen(),`translateZ(${depth/2-2}px) rotateY(-92deg)`,hingeClosed()],650),
+      motion(cover,[hingeOpen(),`translateZ(${depth/2-board-1}px) rotateY(-92deg)`,hingeClosed()],650),
       motion(carrier,[spreadPosition(),coverPosition()],650),
       motion(solid,[openAngle,closedAngle],650)
     ]);

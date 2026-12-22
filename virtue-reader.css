@@ -10,7 +10,7 @@
 .reader-shade{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 47%,#13182224,#06090ee8 86%);pointer-events:none}
 .reader-world{position:absolute;inset:0;perspective:2000px;perspective-origin:50% 50%;pointer-events:none}
 .book-carrier{
-  --w:340px;--h:493px;--d:92px;--cloth:#74352f;--ink:#74352f;
+  --w:340px;--h:493px;--d:92px;--board:3px;--cloth:#74352f;--ink:#74352f;
   --spine-size:900%;--spine-position:0%;--title-size:44px;
   position:absolute;width:var(--w);height:var(--h);
   left:calc(50% - var(--w)/2);top:calc(48% - var(--h)/2);
@@ -24,7 +24,7 @@
 #virtue-reader[data-stage="returning"] .hardback button{pointer-events:none}
 .binding-back,.cover-face,.binding-spine,.cover-lining{
   background-color:var(--cloth);
-  border-radius:calc(var(--w)*.012);
+  border-radius:1.5% 2.4% 1.7% 1.2% / 1.1% 1.6% 1.4% .95%;
 }
 .binding-back,.cover-hinge{position:absolute;inset:0;transform-style:preserve-3d}
 .binding-back{
@@ -43,68 +43,66 @@
   box-shadow:inset 4px 0 7px #0007,inset -4px 0 6px #0006;
   backface-visibility:hidden;
 }
+/* The fore edge has natural leaf fibres, irregular page lines and foxing. */
 .page-edge{
-  position:absolute;border-radius:1px;
-  background-color:#c8b18b;
-  background-image:linear-gradient(90deg,#3d291b44 0,transparent 18%,#ffffff30 55%,#674b3444),
-    repeating-linear-gradient(90deg,#a68b6526 0px,#efe0c4a0 1px,#cbb89750 2px,#99805b66 2.8px);
-  box-shadow:inset 0 0 5px #674b34a0;
+  position:absolute;overflow:hidden;border-radius:2% 3% 2.5% 1.6% / 1.2% 2.3% 1.6% 2.5%;
+  background:#c8b18b url(virtue-page-edges.webp) center / 100% 100% no-repeat;
+  box-shadow:inset 2px 0 5px #5038214a,inset -2px 0 5px #50382144;
 }
 .page-edge-top,.page-edge-bottom{
   left:calc(var(--w)*.022);width:calc(var(--w)*.956);
-  height:calc(var(--d) - 7px);
-  background-image:linear-gradient(90deg,#49332266,transparent 20%,#fff3 70%,#80705544),
-    repeating-linear-gradient(0deg,#a68b6526 0px,#efe0c4a0 1px,#cbb89750 2px,#99805b66 2.8px);
+  height:calc(var(--d) - var(--board)*2 - 2px);
+  background:none;background-color:#bfa783;
 }
-.page-edge-top{top:calc(var(--d)*-.5 + var(--h)*.012 + 3.5px);transform:rotateX(90deg)}
-.page-edge-bottom{bottom:calc(var(--d)*-.5 + var(--h)*.012 + 3.5px);transform:rotateX(-90deg)}
-.page-edge-fore{height:97.6%;width:calc(var(--d) - 7px);top:1.2%;right:calc(var(--d)*-.5 + var(--w)*.022 + 3.5px);transform:rotateY(90deg)}
+.page-edge-top::before,.page-edge-bottom::before{
+  content:"";position:absolute;left:50%;top:50%;
+  width:calc(var(--d) - var(--board)*2 - 2px);height:calc(var(--w)*.956);
+  transform:translate(-50%,-50%) rotate(90deg);
+  background:url(virtue-page-edges.webp) center/100% 100% no-repeat;
+}
+.page-edge-top{top:calc(var(--d)*-.5 + var(--h)*.012 + var(--board) + 1px);transform:rotateX(90deg)}
+.page-edge-bottom{bottom:calc(var(--d)*-.5 + var(--h)*.012 + var(--board) + 1px);transform:rotateX(-90deg)}
+.page-edge-fore{height:97.6%;width:calc(var(--d) - var(--board)*2 - 2px);top:1.2%;right:calc(var(--d)*-.5 + var(--w)*.022 + var(--board) + 1px);transform:rotateY(90deg)}
 .cover-hinge{transform-origin:left center;transform:translateZ(calc(var(--d)*.5)) rotateY(0deg)}
 .cover-face,.cover-lining{
   position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;
 }
+/* Full-bleed illustrated front boards. All stamps, gilding, cloth and wear
+   are baked into the same art, not laid over the book like a web page. */
 .cover-face{
-  color:#e6bd73;border:1px solid #c2985a80;
-  background-image:
-    linear-gradient(95deg,#170c09ad 0%,#fff2 1.5%,#0a080560 4%,transparent 9%,transparent 94%,#150b0760 100%),
-    radial-gradient(ellipse at 36% 28%,#f3d08b14,transparent 70%),
-    repeating-linear-gradient(90deg,#ffffff13 0 .65px,#0002 .8px 1.35px,transparent 1.5px 2.2px),
-    repeating-linear-gradient(0deg,#ffffff14 0 .6px,#0002 .75px 1.25px,transparent 1.4px 2.4px),
-    url(booklet-paper-cream.webp);
-  background-size:auto,auto,auto,auto,cover; background-blend-mode:normal,normal,normal,normal,multiply;
-  padding:0;display:flex;align-items:center;flex-direction:column;
-  box-shadow:inset 0 0 0 2px #0b070536,inset 0 0 12px #0b060a80,0 2px 3px #0b060a44;
+  padding:0;border:0;
+  background-color:var(--cloth);
+  background-image:var(--cover-art);
+  background-repeat:no-repeat;
+  background-size:300% 100%;
+  background-position:var(--cover-position) center;
+  border-radius:1.5% 2.4% 1.7% 1.2% / 1.1% 1.6% 1.4% .95%;
+  box-shadow:inset 1px 0 3px #2a160d70,inset -1px 0 2px #482c1c55,0 1px 2px #18110b66;
 }
-.cover-face::before,.cover-face::after{content:"";position:absolute;pointer-events:none;border-radius:calc(var(--w)*.016)}
-.cover-face::before{inset:3.3% 4.8% 3.3% 6.5%;border:1px solid #d3a150a8;box-shadow:0 0 0 1px #3b1d10aa,inset 0 0 0 1px #f5c86b24}
-.cover-face::after{inset:4.5% 6.5% 4.5% 8.3%;border:1px solid #cda35c80}
-.cover-crest,.cover-portrait{
-  display:block;flex-shrink:0;
-  background-image:url(virtue-books.webp);
-  background-repeat:no-repeat;background-position-x:var(--spine-position);
-  background-size:var(--spine-size) var(--slice-y-size);
-  -webkit-mask-image:radial-gradient(ellipse at center,#000 54%,#000c 72%,transparent 100%);
-  mask-image:radial-gradient(ellipse at center,#000 54%,#000c 72%,transparent 100%);
-}
-.cover-crest{width:46%;height:12%;margin-top:7%;--slice-y-size:900%;background-position-y:7.2%;filter:drop-shadow(0 1px 0 #21150a80)}
-.cover-series{position:relative;margin-top:3%;font-size:calc(var(--w)*.034);font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:#e4ba79;text-shadow:0 1px 1px #1b100d}
 .cover-title{
-  position:relative;z-index:1;margin:1% 5% 0 7%;display:block;text-align:center;
-  font-size:var(--title-size);font-weight:600;line-height:1.04;letter-spacing:-.025em;
-  color:#ecca85;
-  text-shadow:0 -1px .4px #fff0bf,0 1px 0 #845021,0 2px 1px #2b120b,0 3px 4px #211008a0;
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+  white-space:nowrap;
 }
-.cover-portrait{width:53%;height:44%;margin-top:auto;margin-bottom:1%;--slice-y-size:275%;background-position-y:94%;filter:drop-shadow(0 1px 2px #1d110c90)}
-.cover-foot{display:block;font-size:calc(var(--w)*.045);margin:0 0 6.3%;color:#deb169;text-shadow:0 1px #1e130b}
 .cover-lining{
   display:grid;place-items:center;padding:2%;
-  transform:rotateY(180deg) translateZ(.9px);
-  border:2px solid #352519;
+  transform:rotateY(180deg) translateZ(var(--board));
+  border:1px solid #35251999;
   background-image:linear-gradient(100deg,#0006,#fff2 10%,transparent 80%,#0007),url(booklet-paper-cream.webp);
   background-size:cover;background-blend-mode:normal,multiply;
 }
+/* Small but solid cloth-covered board thickness, visible during the hinge turn. */
+.board-edge{
+  position:absolute;pointer-events:none;opacity:.97;
+  background:linear-gradient(90deg,#25170d55,#ebcc9d1c,#2a180e55),var(--cloth) url(booklet-paper-cream.webp) center/cover;
+  background-blend-mode:normal,multiply;
+  border-radius:2px;
+}
+.board-edge-top,.board-edge-bottom{left:1.3%;width:96.9%;height:var(--board)}
+.board-edge-top{top:calc(var(--board)*-.5);transform:translateZ(calc(var(--board)*-.5)) rotateX(90deg)}
+.board-edge-bottom{bottom:calc(var(--board)*-.5);transform:translateZ(calc(var(--board)*-.5)) rotateX(-90deg)}
+.board-edge-fore{right:calc(var(--board)*-.5);width:var(--board);top:1.1%;height:97.5%;transform:translateZ(calc(var(--board)*-.5)) rotateY(90deg)}
 .cover-lining span{
-  width:100%;height:100%;border:1px solid #ae8a5d80;
+  width:100%;height:100%;border:1px solid #ae8a5d44;border-radius:1.7% 1.1% 1.4% 2.2%;
   background:
     linear-gradient(90deg,#30201377,transparent 8%,transparent 87%,#2b1b145c),
     radial-gradient(ellipse at 48% 32%,#f1dcb930,transparent 65%),
@@ -115,12 +113,12 @@
   position:absolute;inset:1.2% 2.2% 1.2% 1.1%;
   padding:8%;display:flex;flex-direction:column;align-items:center;justify-content:center;
   text-align:center;background:#ead8b6 url(booklet-paper-cream.webp) center/cover;
-  color:#4b3825;border:0;border-radius:1px;
-  box-shadow:inset 10px 0 14px -9px #3e2a20c0,inset -3px 1px 13px #80664955,0 1px 1px #7d62476e;
+  color:#4b3825;border:0;border-radius:1.2% 1.8% 1.5% .8%;
+  box-shadow:inset 12px 0 19px -10px #3e2a20a0,inset -4px 1px 16px #8066494d,0 1px 1px #7d624748;
 }
-.story-page{transform:translateZ(calc(var(--d)*.5 - 4px));font:italic calc(var(--w)*.062) Georgia,serif;color:#92734c}
+.story-page{transform:translateZ(calc(var(--d)*.5 - var(--board) - 2px));font:italic calc(var(--w)*.062) Georgia,serif;color:#92734c}
 .story-page p{margin:2% 0}
-.title-leaf{position:absolute;inset:1.2% 2.2% 1.2% 1.1%;transform-origin:left center;transform-style:preserve-3d;transform:translateZ(calc(var(--d)*.5 - 3px)) rotateY(0deg)}
+.title-leaf{position:absolute;inset:1.2% 2.2% 1.2% 1.1%;transform-origin:left center;transform-style:preserve-3d;transform:translateZ(calc(var(--d)*.5 - var(--board) - 1px)) rotateY(0deg)}
 .title-leaf .page-surface{inset:0;backface-visibility:hidden}
 .title-leaf .title-page{padding-bottom:13%;background-image:linear-gradient(to right,#3f302015,transparent 12%,#ffffff0a 80%,#775e3e18),url(booklet-paper-cream.webp)}
 .verso-page{transform:rotateY(180deg) translateZ(.8px);box-shadow:inset -10px 0 14px -9px #3e2a20c0,inset 0 1px 13px #80664955}
@@ -134,7 +132,7 @@
 #virtue-reader[data-stage="cover"] .reader-controls,#virtue-reader[data-stage="title"] .reader-controls,#virtue-reader[data-stage="story"] .reader-controls{opacity:1;pointer-events:auto}
 .reader-controls button{white-space:nowrap;cursor:pointer;background:#111a20a8;border:1px solid #bfa16c55;color:#e7d3ac;border-radius:2px;padding:9px 13px;font:500 clamp(12px,1.7vw,15px) Georgia,serif;text-shadow:0 1px 2px #000}
 .reader-controls button:hover{background:#26303bd0;border-color:#bfa16c}
-.reader-controls button:focus-visible,.hardback button:focus-visible{outline:2px solid #ffe8ad;outline-offset:4px}
+.reader-controls button:focus-visible,.hardback button:focus-visible{outline:2px solid #ffe8ad;outline-offset:4px}.cover-face:focus:not(:focus-visible){outline:none}
 .reader-controls button[hidden]{display:none}
 .reader-pages{display:flex;gap:7px}
 @media(prefers-reduced-motion:reduce){.reader-controls,.book-shadow{transition:none}}
