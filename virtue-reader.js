@@ -8,6 +8,9 @@ const solid=dialog.querySelector('.hardback');
 const cover=dialog.querySelector('.cover-hinge');
 const leaf=dialog.querySelector('.title-leaf');
 const shade=dialog.querySelector('.reader-shade');
+const spread=dialog.querySelector('.open-spread-material');
+const edgePrev=document.getElementById('virtue-edge-prev');
+const edgeNext=document.getElementById('virtue-edge-next');
 const front=dialog.querySelector('.cover-face');
 const titlePage=dialog.querySelector('.title-page');
 const verso=dialog.querySelector('.verso-page');
@@ -17,7 +20,8 @@ const close=document.getElementById('virtue-close');
 // Three atlas images contain real photographed-style front-board art instead of CSS text.
 const coverFiles=['virtue-covers-1.webp','virtue-covers-2.webp','virtue-covers-3.webp'];
 const volumeNames=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
-const preloads=coverFiles.map(src=>{const image=new Image();image.src=src;return image;});
+const loveCover='virtue-love-cover.webp';
+const preloads=[...coverFiles,loveCover,'virtue-open-paper.webp'].map(src=>{const image=new Image();image.src=src;return image;});
 const edgePreload=new Image();edgePreload.src='virtue-page-edges.webp';
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let active=null,stage='shelf',width=340,height=493,depth=92,board=3,openScale=1;
@@ -38,6 +42,8 @@ function setStage(value){
   verso.tabIndex=value==='story'?0:-1;
   close.disabled=!steady;next.disabled=!steady;prev.disabled=!steady;
   prev.hidden=value==='cover'||!steady;
+  edgePrev.hidden=value!=='title'&&value!=='story';
+  edgeNext.hidden=value!=='title';
   next.hidden=value==='story'||!steady;
   next.textContent=value==='cover'?'Open cover ›':'Turn page ›';
   next.setAttribute('aria-label',value==='cover'?'Open cover':'Turn title page');
@@ -49,8 +55,11 @@ function view(){
 }
 function dimensions(){
   const v=view();
-  height=Math.max(100,Math.min(v.height*.77,v.width*.85/.69,720));
-  width=height*.69;
+  // Love's supplied artwork has its own native 1122:1402 aspect ratio.
+  // Keep the entire composition intact without stretching or cropping it.
+  const isLove=active.title==='Love',ratio=isLove?1122/1402:.69;
+  height=Math.max(100,Math.min(v.height*.77,v.width*.85/ratio,720));
+  width=height*ratio;
   board=Math.max(2,Math.min(6,width*.009));
   depth=height*(active.right-active.left)*2;
   openScale=Math.min(1,v.width*.89/(width*2));
@@ -64,8 +73,9 @@ function dimensions(){
   carrier.style.setProperty('--spine-size',100/frac+'%');
   carrier.style.setProperty('--spine-position',100*active.left/(1-frac)+'%');
   const coverIndex=Math.max(0,volumeNames.indexOf(active.title));
-  carrier.style.setProperty('--cover-art',`url("${coverFiles[Math.floor(coverIndex/3)]}")`);
-  carrier.style.setProperty('--cover-position',(coverIndex%3)*50+'%');
+  carrier.style.setProperty('--cover-art',`url("${isLove?loveCover:coverFiles[Math.floor(coverIndex/3)]}")`);
+  carrier.style.setProperty('--cover-size',isLove?'100% 100%':'300% 100%');
+  carrier.style.setProperty('--cover-position',isLove?'50%':(coverIndex%3)*50+'%');
   carrier.style.setProperty('--cloth',active.color);
   carrier.style.setProperty('--ink',active.color);
 }
@@ -104,6 +114,7 @@ function layout(){
   solid.style.transform=stage==='cover'?closedAngle:openAngle;
   cover.style.transform=stage==='cover'?hingeClosed():hingeOpen();
   leaf.style.transform=stage==='story'?leafOpen():leafClosed();
+  spread.style.opacity=stage==='cover'?'0':'1';
 }
 async function take(book){
   if(active||dialog.open)return;
@@ -116,7 +127,7 @@ async function take(book){
   const near=transform(start.x*.42,start.y*.53,Math.max(start.scale*2.4,.47));
   carrier.style.transform=transform(start.x,start.y,start.scale);
   solid.style.transform=spineAngle;
-  cover.style.transform=hingeClosed();leaf.style.transform=leafClosed();shade.style.opacity='0';
+  cover.style.transform=hingeClosed();leaf.style.transform=leafClosed();shade.style.opacity='0';spread.style.opacity='0';
   book.onRemove();
   await Promise.all([
     motion(carrier,[carrier.style.transform,pull,near,coverPosition()],1250,'cubic-bezier(.31,.02,.22,1)'),
@@ -131,7 +142,8 @@ async function openCover(){
   await Promise.all([
     motion(carrier,[coverPosition(),spreadPosition()],880),
     motion(solid,[closedAngle,openAngle],880),
-    motion(cover,[hingeClosed(),`translateZ(${depth/2-board-1}px) rotateY(-88deg)`,hingeOpen()],880,'cubic-bezier(.28,.06,.23,1)')
+    motion(cover,[hingeClosed(),`translateZ(${depth/2-board-1}px) rotateY(-88deg)`,hingeOpen()],880,'cubic-bezier(.28,.06,.23,1)'),
+    animate(spread,[{opacity:0},{opacity:0,offset:.72},{opacity:1}],880,'linear')
   ]);
   finish('title',titlePage);
 }
@@ -148,7 +160,8 @@ async function shutCover(){
   await Promise.all([
     motion(carrier,[spreadPosition(),coverPosition()],720),
     motion(solid,[openAngle,closedAngle],720),
-    motion(cover,[hingeOpen(),`translateZ(${depth/2-board-1}px) rotateY(-92deg)`,hingeClosed()],720)
+    motion(cover,[hingeOpen(),`translateZ(${depth/2-board-1}px) rotateY(-92deg)`,hingeClosed()],720),
+    animate(spread,[{opacity:1},{opacity:0,offset:.30},{opacity:0}],720,'linear')
   ]);
   finish('cover',front);
 }
@@ -161,7 +174,8 @@ async function returnBook(){
     await Promise.all([
       motion(cover,[hingeOpen(),`translateZ(${depth/2-board-1}px) rotateY(-92deg)`,hingeClosed()],650),
       motion(carrier,[spreadPosition(),coverPosition()],650),
-      motion(solid,[openAngle,closedAngle],650)
+      motion(solid,[openAngle,closedAngle],650),
+      animate(spread,[{opacity:1},{opacity:0,offset:.30},{opacity:0}],650,'linear')
     ]);
   }
   const dest=shelfPosition(),pull=transform(dest.x*.88,dest.y*.96,dest.scale*1.46);
@@ -184,6 +198,8 @@ verso.addEventListener('click',()=>turn(false));
 next.addEventListener('click',()=>stage==='cover'?openCover():turn(true));
 prev.addEventListener('click',()=>stage==='story'?turn(false):shutCover());
 close.addEventListener('click',returnBook);
+edgePrev.addEventListener('click',()=>stage==='story'?turn(false):shutCover());
+edgeNext.addEventListener('click',()=>turn(true));
 dialog.addEventListener('cancel',e=>{e.preventDefault();returnBook();});
 dialog.addEventListener('close',restore);
 dialog.addEventListener('keydown',e=>{

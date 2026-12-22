@@ -74,7 +74,7 @@
   background-color:var(--cloth);
   background-image:var(--cover-art);
   background-repeat:no-repeat;
-  background-size:300% 100%;
+  background-size:var(--cover-size,300% 100%);
   background-position:var(--cover-position) center;
   border-radius:1.5% 2.4% 1.7% 1.2% / 1.1% 1.6% 1.4% .95%;
   box-shadow:inset 1px 0 3px #2a160d70,inset -1px 0 2px #482c1c55,0 1px 2px #18110b66;
@@ -136,3 +136,49 @@
 .reader-controls button[hidden]{display:none}
 .reader-pages{display:flex;gap:7px}
 @media(prefers-reduced-motion:reduce){.reader-controls,.book-shadow{transition:none}}
+
+/* The opened book is a complete physical paper block, not two white cards.
+   This surface is revealed behind the single hinged paper leaf when the cover
+   unfolds. Its own irregular deckled edge remains visible during page turns. */
+.open-spread-material{
+  position:absolute;left:-100%;top:0;width:200%;height:100%;
+  transform:translateZ(calc(var(--d)*.5 - var(--board) - 3.5px));
+  opacity:0;pointer-events:none;
+}
+.open-board{
+  position:absolute;top:0;bottom:0;width:50%;
+  background-color:var(--cloth);
+  background-image:linear-gradient(90deg,#21110b77,#ebd1a822 2%,transparent 6%,#38211622 95%,#22130a66), url(booklet-paper-cream.webp);
+  background-blend-mode:normal,multiply;background-size:auto,cover;
+  box-shadow:inset 1px 1px 2px #d2a26155,inset -1px -2px 4px #2a180daf,0 4px 6px #0f0b08b0;
+}
+.open-board-left{left:0;border-radius:1.9% 1.0% 1.1% 2.1% / 1.1% .9% 1.2% 1.6%}
+.open-board-right{right:0;border-radius:1.1% 2.0% 2.3% 1.0% / .9% 1.2% 1.4% 1.1%}
+.open-paper-block{
+  position:absolute;left:1.05%;top:.7%;width:97.9%;height:98%;
+  object-fit:fill;pointer-events:none;filter:drop-shadow(0 1px 1px #3f261966);
+}
+/* When the spread is settled, the actual paper material is visible. Only the
+   print sits on top of it. A single textured leaf becomes solid mid-turn. */
+#virtue-reader:is([data-stage="title"],[data-stage="story"]) .title-leaf .page-surface,
+#virtue-reader:is([data-stage="title"],[data-stage="story"],[data-stage="turning"]) .story-page{
+  background:transparent;box-shadow:none;border-radius:0;
+}
+#virtue-reader:not([data-stage="story"]):not([data-stage="turning"]) .story-page{visibility:hidden}
+.title-leaf,.story-page{inset:3.0% 6.5% 4.8% 2.0%}
+.title-leaf .page-surface{border-radius:1% 2.4% 1.4% .8% / 1% 1.5% 1.8% .8%}
+.title-leaf .title-page{
+  background-image:linear-gradient(90deg,#3b271a44,transparent 13%,#faf6e509 75%,#6e4e2e17),url(booklet-paper-cream.webp);
+}
+.verso-page{
+  background-image:linear-gradient(270deg,#38281e50,transparent 15%,#fff5e008 74%,#795b3a21),url(booklet-paper-cream.webp);
+}
+.page-edge-turn{
+  position:absolute;top:2.4%;height:92.5%;width:calc(var(--w)*.095);
+  transform:translateZ(calc(var(--d)*.5 - var(--board) + 1px));
+  padding:0;border:0;background:transparent;pointer-events:auto;cursor:pointer;
+}
+.page-edge-prev{left:calc(var(--w)*-1)}
+.page-edge-next{right:0}
+.page-edge-turn[hidden]{display:none}
+.page-edge-turn:hover{background:transparent}
