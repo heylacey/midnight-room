@@ -30,7 +30,7 @@ const rabbitRect={x:.447,y:.540,w:.134,h:.088};
 // All four poses share the same native-size canvas and floor line.
 const horseRect={x:.44,y:.361,w:.316,h:.134};
 // Native 400:500 canvas, centered on the first shelf and grounded at v=.2348.
-const jarRect={x:.3705,y:.0928,w:.259,h:.142};
+const jarRect={x:.402875,y:.1283,w:.19425,h:.1065};
 const cabinetView={centerV:.376,span:.555};
 let moonWanted=false,moonDustStarted=-1,onMoonChange=()=>{},moonLoaded=false;
 // Three taps within one and a half seconds unlock a tiny, repeatable secret.
@@ -302,7 +302,7 @@ function resizeFallbackBooks(){
   place(rabbitButton,left+rabbitRect.x*w*scale,top+(rabbitRect.y-.025)*h*scale,rabbitRect.w*w*scale,(rabbitRect.h+.025)*h*scale);
   place(horseButton,left+.470*w*scale,top+.375*h*scale,.251*w*scale,.116*h*scale);
   horseButton.hidden=horseButton.hidden||!horseFramesReady;
-  place(jarButton,left+(jarRect.x+.024)*w*scale,top+(jarRect.y+jarRect.h*.18)*h*scale,(jarRect.w-.048)*w*scale,jarRect.h*.82*h*scale);
+  place(jarButton,left+(jarRect.x+.018)*w*scale,top+(jarRect.y+jarRect.h*.18)*h*scale,(jarRect.w-.036)*w*scale,jarRect.h*.82*h*scale);
   jarButton.hidden=jarButton.hidden||!jarLoaded;
   positionJarNote([left+(jarRect.x+jarRect.w*.85)*w*scale,top+(jarRect.y+jarRect.h*.376)*h*scale],r);
   bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
@@ -571,8 +571,8 @@ const vec2 MEMORY_SIZE=vec2(.177,.103);
 // the shelf above, and the deepest hooves rest at the shelf baseline.
 const vec2 HORSE_MIN=vec2(.440,.361);
 const vec2 HORSE_SIZE=vec2(.316,.134);
-const vec2 JAR_MIN=vec2(.3705,.0928);
-const vec2 JAR_SIZE=vec2(.259,.142);
+const vec2 JAR_MIN=vec2(.402875,.1283);
+const vec2 JAR_SIZE=vec2(.19425,.1065);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -962,7 +962,7 @@ void main(){
         if(uPeppermintReady>.5){
           vec2 juv=(uv-JAR_MIN)/JAR_SIZE;
           vec2 foot=(uv-(JAR_MIN+JAR_SIZE*vec2(.50,.989)))*CABINET_SIZE;
-          c*=1.-.28*exp(-pow(foot.x/.096,2.)-pow(foot.y/.009,2.));
+          c*=1.-.28*exp(-pow(foot.x/.072,2.)-pow(foot.y/.00675,2.));
           if(all(greaterThanEqual(juv,vec2(0.))) && all(lessThanEqual(juv,vec2(1.)))){
             vec4 jar=texture(uPeppermint,juv);
             c=mix(c,jar.rgb*vec3(.96,.92,.87),jar.a);
@@ -1204,7 +1204,7 @@ function updateControls(){
   placeControl(flowerButton,corners(flowerRect.x,flowerRect.y,flowerRect.x+flowerRect.w,flowerRect.y+flowerRect.h),r,shelfReady&&flowerLoaded);
   placeControl(rabbitButton,corners(rabbitRect.x,rabbitRect.y-.025,rabbitRect.x+rabbitRect.w,rabbitRect.y+rabbitRect.h),r,shelfReady&&rabbitLoaded);
   placeControl(horseButton,corners(.470,.375,.721,.491),r,shelfReady&&horseFramesReady);
-  placeControl(jarButton,corners(jarRect.x+.024,jarRect.y+jarRect.h*.18,jarRect.x+jarRect.w-.024,jarRect.y+jarRect.h),r,shelfReady&&jarLoaded);
+  placeControl(jarButton,corners(jarRect.x+.018,jarRect.y+jarRect.h*.18,jarRect.x+jarRect.w-.018,jarRect.y+jarRect.h),r,shelfReady&&jarLoaded);
   positionJarNote(shelfReady?projectPoint(cabinetPoint(jarRect.x+jarRect.w*.85,jarRect.y+jarRect.h*.376),r):null,r);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }

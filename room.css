@@ -126,7 +126,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 #room.art-focused #horse-action,#room.tv-focused #horse-action,#room.book-selected #horse-action{display:none}
 
 /* Papa Rick's centered heirloom jar and a quiet, world-anchored invitation. */
-.cabinet-peppermint{position:absolute;left:37.05%;top:9.28%;width:25.9%;height:14.2%;object-fit:fill;pointer-events:none;filter:brightness(.95) saturate(.96) drop-shadow(1px 2px 1px #170c0788)}
+.cabinet-peppermint{position:absolute;left:40.2875%;top:12.83%;width:19.425%;height:10.65%;object-fit:fill;pointer-events:none;filter:brightness(.95) saturate(.96) drop-shadow(1px 2px 1px #170c0788)}
 #peppermint-action{z-index:3}
 #room.art-focused #peppermint-action,#room.tv-focused #peppermint-action,#room.book-selected #peppermint-action,
 #room.art-focused #peppermint-note,#room.tv-focused #peppermint-note,#room.book-selected #peppermint-note{display:none}
