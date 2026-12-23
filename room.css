@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 #room{position:fixed;inset:0;overflow:hidden;touch-action:none;outline:none;background:#0a1320}
-#room:focus-visible{outline:2px solid #b79b64;outline-offset:-2px}
+#room:focus-visible{outline:none}
 #view{position:absolute;z-index:1;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .3s ease}
 #room.ready #view{opacity:1}
 .fallback{position:absolute;z-index:0;inset:0;background:url(royal-damask.webp) center / clamp(70px,10.3vw,193px) repeat}
@@ -24,7 +24,13 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .fallback-lamp-glow{position:absolute;left:0;top:25%;width:30%;height:58%;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at 50% 35%,#eeb66d50,transparent 65%);pointer-events:none}
 #room.lamp-lit .fallback-lamp-glow{opacity:1}
 .scene-control{position:absolute;z-index:2;padding:0;background:transparent;border:0;cursor:pointer;touch-action:manipulation;outline:none;-webkit-tap-highlight-color:transparent;border-radius:2px}
-.scene-control:focus-visible{outline:2px solid #ffe4a8;outline-offset:4px}
+/* Invisible scene hit targets must never draw rectangular hover or focus chrome.
+   A single, small marker is reserved exclusively for keyboard navigation. */
+.scene-control:is(:hover,:active,:focus,:focus-visible){outline:none;box-shadow:none;background:transparent}
+#virtue-reader .hardback button:focus{outline:none}
+body.keyboard-navigation :is(.scene-control,#virtue-reader .hardback button):focus-visible::after,
+body.keyboard-navigation #room:focus-visible::after{content:"";position:absolute;left:50%;bottom:5px;width:7px;height:7px;transform:translateX(-50%);border-radius:50%;background:#ffe4a8;box-shadow:0 0 5px #ffdb88,0 0 0 1px #281a12;pointer-events:none;z-index:5;forced-color-adjust:none}
+body.keyboard-navigation #room:focus-visible::after{bottom:14px}
 .scene-control[hidden]{display:none}
 #art-action{left:23%;top:41.24%;width:14.13%;aspect-ratio:824/1000;transform:translate(-50%,-50%)}
 #tv-action{left:50%;top:41.24%;width:28%;aspect-ratio:16/9;transform:translate(-50%,-50%)}
@@ -51,8 +57,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .cabinet-picture{position:absolute;width:100%;height:100%;inset:0}
 .cabinet-books{position:absolute;left:23.6%;top:24.55%;width:52.8%;height:11.55%;object-fit:fill;filter:brightness(.94) saturate(.96)}
 #virtue-spines{position:absolute;inset:0;z-index:3;pointer-events:none}
-.virtue-spine{pointer-events:auto;transition:box-shadow .15s}
-.virtue-spine:hover,.virtue-spine:focus-visible{box-shadow:inset 0 0 0 1px #ffe2a6,0 0 6px #ffda8a70}
+.virtue-spine{pointer-events:auto}
 #room.art-focused #cabinet-action,#room.tv-focused #cabinet-action,#room.art-focused #virtue-spines,#room.tv-focused #virtue-spines,#room.cabinet-focused #art-action,#room.cabinet-focused #lamp-action,#room.cabinet-focused #tv-action{display:none}
 #room:not(.ready).cabinet-focused .fallback{transform:translate(var(--cabinet-x,0),var(--cabinet-y,0)) scale(var(--cabinet-scale,1))}
 #cabinet-return{position:absolute;z-index:4;left:50%;bottom:3%;transform:translateX(-50%);padding:9px 14px;border:1px solid #c7a56680;border-radius:2px;background:#101b24d9;color:#f3dfb7;font:500 14px Georgia,serif;cursor:pointer;touch-action:manipulation}
@@ -149,7 +154,6 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 /* The same live portrait, enlarged without changing its frame or timing. */
 #memory-action{z-index:3}
 #room:not(.cabinet-focused) #memory-action,#room.art-focused #memory-action,#room.tv-focused #memory-action,#room.book-selected #memory-action{display:none}
-#memory-action:hover{box-shadow:0 0 10px #f1ce8a40}
 #memory-viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:#f3dfb7;display:grid;place-items:center}
 #memory-viewer:not([open]){display:none}
 #memory-viewer::backdrop{background:rgba(7,11,16,.94);animation:memory-dim .48s ease-out both}

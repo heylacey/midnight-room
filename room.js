@@ -4,6 +4,12 @@
 (() => {
 'use strict';
 const room = document.getElementById('room');
+// Keep the immersive objects visually frameless even when a click or dialog
+// return moves focus. Only keyboard navigation reveals the small focus dot.
+document.addEventListener('keydown',e=>{
+  if(e.key==='Tab'||e.key.startsWith('Arrow'))document.body.classList.add('keyboard-navigation');
+},true);
+document.addEventListener('pointerdown',()=>document.body.classList.remove('keyboard-navigation'),true);
 const canvas = document.getElementById('view');
 const artButton=document.getElementById('art-action');
 const lampButton=document.getElementById('lamp-action');
