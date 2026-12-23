@@ -21,12 +21,14 @@ const close=document.getElementById('virtue-close');
 const coverFiles=['virtue-covers-1.webp','virtue-covers-2.webp','virtue-covers-3.webp'];
 const volumeNames=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
 const loveCover='virtue-love-cover.webp';
-const preloads=[...coverFiles,loveCover,'virtue-open-paper.webp'].map(src=>{const image=new Image();image.src=src;return image;});
+const preloads=new Map([...coverFiles,loveCover,'virtue-open-paper.webp','virtue-books.webp'].map(src=>{const image=new Image();image.src=src;return [src,image];}));
 const edgePreload=new Image();edgePreload.src='virtue-page-edges.webp';
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let active=null,stage='shelf',width=340,height=493,depth=92,board=3,openScale=1;
 let frozen=false;
-const transform=(x,y,scale)=>`translate3d(${x}px,${y}px,0) scale(${scale})`;
+// All three axes must scale together: scaling only X/Y leaves a full-size
+// depth at shelf size, making the red binding appear to smear in perspective.
+const transform=(x,y,scale)=>`translate3d(${x}px,${y}px,0) scale3d(${scale},${scale},${scale})`;
 const closedAngle='rotateX(-1.8deg) rotateY(-2.5deg)';
 const openAngle='rotateX(0deg) rotateY(0deg)';
 const spineAngle='rotateX(0deg) rotateY(90deg)';
@@ -57,6 +59,15 @@ function view(){
   const r=dialog.getBoundingClientRect();
   return {width:r.width||window.innerWidth,height:r.height||window.innerHeight,left:r.left||0,top:r.top||0};
 }
+function coverSource(book){
+  return book.title==='Love'?loveCover:coverFiles[Math.floor(Math.max(0,volumeNames.indexOf(book.title))/3)];
+}
+async function prepareCover(book){
+  // Do not show a plain colored front while the detailed art is decoding.
+  const image=preloads.get(coverSource(book));
+  if(!image||typeof image.decode!=='function')return;
+  await image.decode().catch(()=>{});
+}
 function dimensions(){
   const v=view();
   // Love's supplied artwork has its own native 1122:1402 aspect ratio.
@@ -77,7 +88,7 @@ function dimensions(){
   carrier.style.setProperty('--spine-size',100/frac+'%');
   carrier.style.setProperty('--spine-position',100*active.left/(1-frac)+'%');
   const coverIndex=Math.max(0,volumeNames.indexOf(active.title));
-  carrier.style.setProperty('--cover-art',`url("${isLove?loveCover:coverFiles[Math.floor(coverIndex/3)]}")`);
+  carrier.style.setProperty('--cover-art',`url("${coverSource(active)}")`);
   carrier.style.setProperty('--cover-size',isLove?'100% 100%':'300% 100%');
   carrier.style.setProperty('--cover-position',isLove?'50%':(coverIndex%3)*50+'%');
   carrier.style.setProperty('--cloth',active.color);
@@ -90,6 +101,22 @@ function shelfPosition(){
           scale:Math.max(.014,r.height/height)};
 }
 function coverPosition(){return transform(0,0,1);}
+// Build one matched, rigid pull/turn path in both directions. First move
+// just clear of the shelf while the spine faces forward; only then rotate
+// the entire book and approach the viewer. Each keyframe uses uniform XYZ
+// scale, preserving the ratio of the spine, hardcover, and paper depth.
+function shelfFlight(point,reverse=false){
+  const start=transform(point.x,point.y,point.scale);
+  const pull=transform(point.x*.92,point.y*.96,Math.min(1,point.scale*1.32));
+  const near=transform(point.x*.39,point.y*.42,Math.min(1,Math.max(point.scale*2.1,.38)));
+  const positions=[start,pull,near,coverPosition()];
+  const angles=[spineAngle,spineAngle,'rotateX(-2.5deg) rotateY(38deg)',closedAngle];
+  const offsets=[0,.25,.67,1];
+  const frames=values=>values.map((value,i)=>({transform:value,offset:offsets[i]}));
+  if(!reverse)return {carrier:frames(positions),solid:frames(angles)};
+  const backwards=values=>frames(values).reverse().map(frame=>({...frame,offset:1-frame.offset}));
+  return {carrier:backwards(positions),solid:backwards(angles)};
+}
 function spreadPosition(){return transform(width*openScale/2,0,openScale);}
 function animate(el,keyframes,duration,easing='cubic-bezier(.2,.65,.2,1)'){
   const end=keyframes[keyframes.length-1];
@@ -123,19 +150,19 @@ function layout(){
 async function take(book){
   if(active||dialog.open)return;
   active=book;frozen=true;
+  await prepareCover(book);
   for(const t of dialog.querySelectorAll('[data-book-title]'))t.textContent=book.title;
   setStage('extracting');markFace();
   dialog.showModal();dimensions();
   const start=shelfPosition();
-  const pull=transform(start.x*.88,start.y*.96,start.scale*1.46);
-  const near=transform(start.x*.42,start.y*.53,Math.max(start.scale*2.4,.47));
+  const flight=shelfFlight(start);
   carrier.style.transform=transform(start.x,start.y,start.scale);
   solid.style.transform=spineAngle;
   cover.style.transform=hingeClosed();leaf.style.transform=leafClosed();shade.style.opacity='0';spread.style.opacity='0';
   book.onRemove();
   await Promise.all([
-    motion(carrier,[carrier.style.transform,pull,near,coverPosition()],1250,'cubic-bezier(.31,.02,.22,1)'),
-    motion(solid,[spineAngle,spineAngle,'rotateX(-5deg) rotateY(42deg)',closedAngle],1250,'cubic-bezier(.33,.03,.19,1)'),
+    animate(carrier,flight.carrier,1250,'cubic-bezier(.4,.04,.24,1)'),
+    animate(solid,flight.solid,1250,'cubic-bezier(.4,.04,.24,1)'),
     animate(shade,[{opacity:0},{opacity:0,offset:.19},{opacity:.87}],1250)
   ]);
   finish('cover',front);
@@ -183,11 +210,10 @@ async function returnBook(){
       animate(spread,[{opacity:1},{opacity:0,offset:.30},{opacity:0}],650,'linear')
     ]);
   }
-  const dest=shelfPosition(),pull=transform(dest.x*.88,dest.y*.96,dest.scale*1.46);
-  const end=transform(dest.x,dest.y,dest.scale);
+  const flight=shelfFlight(shelfPosition(),true);
   await Promise.all([
-    motion(carrier,[coverPosition(),transform(dest.x*.42,dest.y*.53,Math.max(dest.scale*2.4,.47)),pull,end],1150,'cubic-bezier(.36,.04,.21,1)'),
-    motion(solid,[closedAngle,'rotateX(-5deg) rotateY(42deg)',spineAngle,spineAngle],1150),
+    animate(carrier,flight.carrier,1150,'cubic-bezier(.36,.04,.21,1)'),
+    animate(solid,flight.solid,1150,'cubic-bezier(.36,.04,.21,1)'),
     animate(shade,[{opacity:.87},{opacity:.11,offset:.72},{opacity:0}],1150)
   ]);
   dialog.close();restore();
