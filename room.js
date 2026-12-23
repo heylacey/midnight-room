@@ -120,6 +120,19 @@ const horseCtx=horseSprite.getContext('2d',{alpha:true});
 // The supplied images are already on equal transparent canvases; these small
 // horizontal registration corrections share a hind-hoof pivot between poses.
 const horseOffsets=[0,5,2,-11];
+// Preload one quiet, original neigh. Start directly in the accepted click
+// gesture, so browser autoplay rules don't delay the sound past the rear.
+const horseNeigh=new Audio('horse-neigh.mp3');
+horseNeigh.preload='auto';
+horseNeigh.volume=.72;
+function playHorseNeigh(){
+  try{
+    horseNeigh.currentTime=0;
+    const playing=horseNeigh.play();
+    if(playing)playing.catch(()=>{}); // animation still works if audio is blocked
+  }catch(_){}
+}
+
 function setHorsePose(pose){
   if(!horseCtx||!horseImages[pose])return;
   horsePose=pose;
@@ -130,6 +143,7 @@ function setHorsePose(pose){
 function rearHorse(){
   if(tvFocused||artFocused||bookReader.open||!horseFramesReady||horseRearing)return;
   horseRearing=true;
+  playHorseNeigh();
   // Gentle anticipation, a little suspended hold, then the same poses in
   // reverse. Never restart mid-rear, which would make the figurine snap.
   const sequence=reduced.matches?[[3,700],[0,0]]:[[1,180],[2,190],[3,460],[2,200],[1,190],[0,0]];
