@@ -15,6 +15,11 @@ const flowerButton=document.getElementById('flower-action');
 const rabbitButton=document.getElementById('rabbit-action');
 const horseButton=document.getElementById('horse-action');
 const jarButton=document.getElementById('peppermint-action');
+const memoryButton=document.getElementById('memory-action');
+const memoryViewer=document.getElementById('memory-viewer');
+const memoryEnlarged=document.getElementById('memory-enlarged');
+const memoryClose=document.getElementById('memory-close');
+let memoryReady=false;
 const cabinetReturn=document.getElementById('cabinet-return');
 const bookReader=document.getElementById('virtue-reader');
 const bookTitles=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
@@ -227,22 +232,32 @@ function loadPeppermint(){
   };jarArt.onerror=()=>console.error('Midnight Room: peppermint jar unavailable');jarArt.src='peppermint-jar.png';
 }
 function togglePeppermint(){
-  if(!jarLoaded||tvFocused||artFocused||bookReader.open)return;
-  jarOpen=!jarOpen;
-  jarButton.setAttribute('aria-pressed',String(jarOpen));
-  jarButton.setAttribute('aria-label',jarOpen?'Close the peppermint jar':'Open the peppermint jar and offer a candy');
-  if(!jarOpen){jarNoteVisible=false;jarNote.hidden=true;}
-  cancelAnimationFrame(jarFrame);
-  const from=jarProgress,to=jarOpen?1:0,start=performance.now(),duration=jarOpen?850:650;
+  if(!jarLoaded||jarOpen||tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
+  jarOpen=true;
+  jarButton.setAttribute('aria-pressed','true');
+  jarButton.setAttribute('aria-label','Offering a peppermint');
+  const start=performance.now(),duration=2250;
+  const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  // One complete offer: lift, wait with the invitation, then return to the
+  // closed original artwork exactly 2.25 seconds after the accepted click.
   function tick(now){
-    const t=reduced.matches?1:Math.max(0,Math.min(1,(now-start)/duration)),e=t*t*(3-2*t);
-    jarProgress=from+(to-from)*e;
-    if(jarOpen&&jarProgress>=.86)jarNoteVisible=true;
-    paintJar(jarProgress);
-    if(!room.classList.contains('ready'))resizeFallbackBooks();
-    if(t<1)jarFrame=requestAnimationFrame(tick);else jarFrame=0;
+    const elapsed=Math.max(0,now-start),finished=elapsed>=duration;
+    const p=finished?0:reduced.matches?1:elapsed<700?ease(elapsed/700):elapsed<1750?1:ease((duration-elapsed)/500);
+    const note=!finished&&p>=.86&&(reduced.matches||elapsed<1750);
+    const changed=p!==jarProgress||note!==jarNoteVisible;
+    jarNoteVisible=note;
+    if(!note)jarNote.hidden=true;
+    if(changed){
+      jarProgress=p;paintJar(p);
+      if(!room.classList.contains('ready'))resizeFallbackBooks();
+    }
+    if(finished){
+      jarOpen=false;jarFrame=0;
+      jarButton.setAttribute('aria-pressed','false');
+      jarButton.setAttribute('aria-label','Open the peppermint jar and offer a candy');
+    }else jarFrame=requestAnimationFrame(tick);
   }
-  if(reduced.matches)tick(start);else jarFrame=requestAnimationFrame(tick);
+  tick(start);
 }
 jarButton.addEventListener('click',togglePeppermint);
 
@@ -304,6 +319,8 @@ function resizeFallbackBooks(){
   horseButton.hidden=horseButton.hidden||!horseFramesReady;
   place(jarButton,left+(jarRect.x+.018)*w*scale,top+(jarRect.y+jarRect.h*.18)*h*scale,(jarRect.w-.036)*w*scale,jarRect.h*.82*h*scale);
   jarButton.hidden=jarButton.hidden||!jarLoaded;
+  place(memoryButton,left+.660*w*scale,top+.526*h*scale,.177*w*scale,.103*h*scale);
+  memoryButton.hidden=memoryButton.hidden||!cabinetFocused||!memoryReady;
   positionJarNote([left+(jarRect.x+jarRect.w*.85)*w*scale,top+(jarRect.y+jarRect.h*.376)*h*scale],r);
   bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
 }
@@ -366,7 +383,7 @@ room.addEventListener('click',e=>{
   if(artFocused&&!e.target.closest?.('.scene-control'))onArtChange();
 });
 document.addEventListener('keydown',e=>{
-  if(bookReader.open)return;
+  if(bookReader.open||memoryViewer.open)return;
   if((e.key==='Escape'||e.key==='Home')&&cabinetFocused){e.preventDefault();onCabinetChange();}
   else if((e.key==='Escape'||e.key==='Home')&&tvFocused){
     e.preventDefault();toggleTV();
@@ -391,6 +408,38 @@ const memoryCtx=memoryFrame.getContext('2d',{alpha:true});
 const memorySources=['memory-01.webp','memory-02.webp','memory-03.webp','memory-04.webp','memory-05.webp'];
 const MEMORY_HOLD_MS=4000,MEMORY_GLITCH_MS=280;
 let memoryRevision=0,onMemoryChange=()=>{};
+const memoryLargeCtx=memoryEnlarged.getContext('2d',{alpha:true});
+function drawMemoryCloseup(){
+  if(!memoryLargeCtx)return;
+  memoryLargeCtx.clearRect(0,0,memoryEnlarged.width,memoryEnlarged.height);
+  memoryLargeCtx.drawImage(memoryFrame,0,0,memoryEnlarged.width,memoryEnlarged.height);
+}
+function openMemory(){
+  if(!memoryReady||!cabinetFocused||tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
+  const from=memoryButton.getBoundingClientRect();
+  drawMemoryCloseup();
+  memoryViewer.showModal();
+  const to=memoryEnlarged.getBoundingClientRect();
+  if(!reduced.matches&&memoryEnlarged.animate&&from.width>0&&to.width>0){
+    const x=from.left+from.width/2-to.left-to.width/2;
+    const y=from.top+from.height/2-to.top-to.height/2;
+    memoryEnlarged.animate([
+      {transform:'translate('+x+'px,'+y+'px) scale('+Math.min(from.width/to.width,from.height/to.height)+')'},
+      {transform:'none'}
+    ],{duration:480,easing:'cubic-bezier(.22,.61,.36,1)'});
+  }
+}
+function closeMemory(){
+  if(memoryViewer.open)memoryViewer.close();
+}
+memoryButton.addEventListener('click',openMemory);
+memoryClose.addEventListener('click',closeMemory);
+memoryViewer.addEventListener('click',e=>{
+  if(e.target===memoryViewer||e.target===memoryEnlarged)closeMemory();
+});
+memoryViewer.addEventListener('cancel',e=>{e.preventDefault();closeMemory();});
+memoryViewer.addEventListener('close',()=>{if(!memoryButton.hidden)memoryButton.focus({preventScroll:true});});
+
 function startMemoryFrame(){
   if(!memoryCtx)return;
   const W=memoryFrame.width,H=memoryFrame.height;
@@ -451,7 +500,10 @@ function startMemoryFrame(){
       paint.globalCompositeOperation='destination-in';paint.drawImage(mask,0,0);
       paint.globalCompositeOperation='source-over';
       memoryCtx.drawImage(scratch,0,0);
+      const first=!memoryReady;memoryReady=true;
       memoryRevision++;onMemoryChange();
+      if(memoryViewer.open)drawMemoryCloseup();
+      if(first&&!room.classList.contains('ready'))resizeFallbackBooks();
     }
     let index=0;
     render(0);
@@ -1205,10 +1257,11 @@ function updateControls(){
   placeControl(rabbitButton,corners(rabbitRect.x,rabbitRect.y-.025,rabbitRect.x+rabbitRect.w,rabbitRect.y+rabbitRect.h),r,shelfReady&&rabbitLoaded);
   placeControl(horseButton,corners(.470,.375,.721,.491),r,shelfReady&&horseFramesReady);
   placeControl(jarButton,corners(jarRect.x+.018,jarRect.y+jarRect.h*.18,jarRect.x+jarRect.w-.018,jarRect.y+jarRect.h),r,shelfReady&&jarLoaded);
+  placeControl(memoryButton,corners(.660,.526,.837,.629),r,shelfReady&&cabinetFocused&&memoryReady);
   positionJarNote(shelfReady?projectPoint(cabinetPoint(jarRect.x+jarRect.w*.85,jarRect.y+jarRect.h*.376),r):null,r);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,...bookButtons]){
+for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,memoryButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 

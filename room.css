@@ -134,3 +134,16 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 #peppermint-note[hidden]{display:none}
 @keyframes peppermint-note-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#peppermint-note{animation:none}}
+
+/* The same live portrait, enlarged without changing its frame or timing. */
+#memory-action{z-index:3}
+#room:not(.cabinet-focused) #memory-action,#room.art-focused #memory-action,#room.tv-focused #memory-action,#room.book-selected #memory-action{display:none}
+#memory-action:hover{box-shadow:0 0 10px #f1ce8a40}
+#memory-viewer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:#f3dfb7;display:grid;place-items:center}
+#memory-viewer:not([open]){display:none}
+#memory-viewer::backdrop{background:rgba(7,11,16,.94);animation:memory-dim .48s ease-out both}
+#memory-enlarged{display:block;width:min(69vh,92vw);width:min(69dvh,92vw);height:auto;aspect-ratio:3/4;max-height:92vh;max-height:92dvh;object-fit:contain;filter:drop-shadow(0 12px 30px #0009);cursor:zoom-out;transform-origin:center}
+#memory-close{position:absolute;z-index:1;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:40px;height:40px;display:grid;place-items:center;border:1px solid #d0b47765;border-radius:50%;background:#111b23b3;color:#f3dfb7;font:28px/1 Georgia,serif;cursor:pointer;touch-action:manipulation}
+#memory-close:focus-visible{outline:2px solid #ffe4a8;outline-offset:3px}
+@keyframes memory-dim{from{background:rgba(7,11,16,0)}to{background:rgba(7,11,16,.94)}}
+@media(prefers-reduced-motion:reduce){#memory-viewer::backdrop{animation:none}}

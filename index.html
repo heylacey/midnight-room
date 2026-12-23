@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1320">
 <title>Midnight Room</title>
-<link rel="stylesheet" href="room.css?v=58">
+<link rel="stylesheet" href="room.css?v=59">
 <link rel="stylesheet" href="booklet.css?v=37">
 <link rel="stylesheet" href="virtue-reader.css?v=46">
 </head>
@@ -39,10 +39,15 @@
   <button id="rabbit-action" class="scene-control" type="button" aria-label="Make the porcelain rabbit hop" hidden></button>
   <button id="horse-action" class="scene-control" type="button" aria-label="Make the porcelain horse rear up and neigh" hidden></button>
   <button id="peppermint-action" class="scene-control" type="button" aria-label="Open the peppermint jar and offer a candy" aria-pressed="false" hidden></button>
+  <button id="memory-action" class="scene-control" type="button" aria-label="Zoom in on the changing family portrait" aria-haspopup="dialog" hidden></button>
   <div id="peppermint-note" role="status" aria-live="polite" hidden>ever got sugar from a stranger?</div>
   <div id="virtue-spines" aria-label="Fruit of the Spirit books"></div>
   <button id="cabinet-return" type="button" hidden>‹ Return to the room</button>
 </main>
+<dialog id="memory-viewer" aria-label="Family portraits">
+  <canvas id="memory-enlarged" width="543" height="724" role="img" aria-label="Changing family portraits in the original gold daisy frame"></canvas>
+  <button id="memory-close" type="button" aria-label="Close portrait and return to the dresser" autofocus>×</button>
+</dialog>
 <dialog id="virtue-reader" aria-labelledby="virtue-title">
   <div class="reader-shade" aria-hidden="true"></div>
   <div class="reader-world">
@@ -100,6 +105,6 @@
 <script src="booklet.js?v=37"></script>
 <script src="broadcast.js?v=37"></script>
 <script src="virtue-reader.js?v=50"></script>
-<script src="room.js?v=58"></script>
+<script src="room.js?v=59"></script>
 </body>
 </html>
