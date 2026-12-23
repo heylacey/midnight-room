@@ -94,85 +94,87 @@ moonButton.addEventListener('click',toggleMoon);
 let cabinetFocused=false,onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
 let flowerWanted=false,flowerStarted=-1,flowerLoaded=false,rabbitLoaded=false,rabbitStarted=-1;
 let onOrnamentChange=()=>{},rabbitTimer=0;
+let flowerPattern=-1,flowerPatternStarted=-1,flowerPatternTimer=0;
 let flowerDustStarted=-1,flowerDustSeed=0,flowerDustTimer=0,flowerDustEnd=0;
-const flowerDustLayer=document.querySelector('.cabinet-flower-dust');
-const FLOWER_SHOW_MS=11200,FLOWER_RAIN_AT=5650;
+const FLOWER_PATTERN_MS=2100,FLOWER_RAIN_MS=3500;
 const flowerPetals=document.querySelector('.cabinet-flower-petals');
+const flowerDustLayer=document.querySelector('.cabinet-flower-dust');
+// These soft, precisely registered petal highlights mirror the WebGL
+// pattern in browsers running the fallback cabinet image.
 for(let i=0;i<16;i++){
   const a=(i/16)*Math.PI*2-.13;
   const petal=document.createElement('i');
   petal.style.setProperty('--px',(50+Math.cos(a)*28.2)+'%');
   petal.style.setProperty('--py',(37.2+Math.sin(a)*18.8)+'%');
   petal.style.setProperty('--rotation',a+'rad');
-  petal.style.setProperty('--phase',(i%2)*-.62+'s');
-  petal.style.setProperty('--chase',(i*.155+3.0)+'s');
-  petal.className='petal-alternate';
-  const chase=petal.cloneNode(false);chase.className='petal-chase';
-  flowerPetals.append(petal,chase);
+  if(i%4===0)petal.classList.add('pattern-one');
+  if(i%2===0)petal.classList.add('pattern-two');
+  if(i%4!==3)petal.classList.add('pattern-three');
+  flowerPetals.append(petal);
 }
-const flowerOrbit=document.querySelector('.cabinet-flower-orbit');
-for(let i=0;i<12;i++){
-  const jewel=document.createElement('i');
-  const a=i/12*Math.PI*2;
-  jewel.style.setProperty('--phase',(-i*.24)+'s');
-  jewel.style.setProperty('--ox',(50+Math.cos(a)*39.2)+'%');
-  jewel.style.setProperty('--oy',(50+Math.sin(a)*39.2)+'%');
-  flowerOrbit.append(jewel);
-}
-// A soft cascade like sunlit dust, not a burst of large star symbols.
-for(let i=0;i<60;i++){
+// Only a handful of dust flecks on the third activation, as an occasional
+// little surprise; no continuous animation or orbiting lights.
+for(let i=0;i<18;i++){
   const rand=n=>{const x=Math.sin((i+1)*78.233+n*12.9898)*43758.5453;return x-Math.floor(x);};
-  const mote=document.createElement('i'),x=27.6+(rand(1)-.5)*19.0;
-  const end=x+(rand(2)-.5)*12;
+  const mote=document.createElement('i'),x=27.6+(rand(1)-.5)*14.8;
+  const end=x+(rand(2)-.5)*7.5;
   mote.style.setProperty('--x',x+'%');
-  mote.style.setProperty('--y',(37.25+rand(3)*2.3)+'%');
-  mote.style.setProperty('--mx',(x+(end-x)*.48+(rand(4)-.5)*3)+'%');
-  mote.style.setProperty('--my',(42.4+rand(5)*1.6)+'%');
+  mote.style.setProperty('--y',(38+rand(3)*2.4)+'%');
+  mote.style.setProperty('--mx',(x+(end-x)*.48)+'%');
+  mote.style.setProperty('--my',(43.4+rand(5)*1.6)+'%');
   mote.style.setProperty('--ex',end+'%');
   mote.style.setProperty('--ey',(47.4+rand(6)*1.5)+'%');
-  mote.style.setProperty('--size',(.27+Math.pow(rand(7),2)*.87)+'%');
-  mote.style.setProperty('--delay',(5.65+i*.024+rand(8)*.11)+'s');
-  mote.style.setProperty('--life',(2.75+rand(9)*1.10)+'s');
-  mote.style.setProperty('--alpha',(.55+rand(10)*.45).toFixed(2));
+  mote.style.setProperty('--size',(.22+Math.pow(rand(7),2)*.49)+'%');
+  mote.style.setProperty('--delay',(i*.043+rand(8)*.11)+'s');
+  mote.style.setProperty('--life',(1.9+rand(9)*.72)+'s');
+  mote.style.setProperty('--alpha',(.45+rand(10)*.35).toFixed(2));
   flowerDustLayer.append(mote);
 }
 function stopFlowerDust(){
   clearTimeout(flowerDustTimer);clearTimeout(flowerDustEnd);
   flowerDustTimer=flowerDustEnd=0;flowerDustStarted=-1;
-  room.classList.remove('flower-dusting','flower-dancing');
-}
-function scheduleFlowerDust(delay){
-  clearTimeout(flowerDustTimer);
-  flowerDustTimer=setTimeout(startFlowerDust,delay);
+  room.classList.remove('flower-dusting');
 }
 function startFlowerDust(){
-  if(!flowerWanted)return;
-  // Don't light an invisible display while the TV, book or portrait is open.
-  if(document.hidden||tvFocused||artFocused||bookReader.open||memoryViewer.open){
-    scheduleFlowerDust(4500);return;
-  }
-  clearTimeout(flowerDustEnd);
+  if(!flowerWanted||reduced.matches||document.hidden||tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
   flowerDustStarted=performance.now();flowerDustSeed=(flowerDustSeed+1)%97;
-  room.classList.remove('flower-dusting','flower-dancing');
-  void flowerDustLayer.offsetWidth;
-  room.classList.add('flower-dusting','flower-dancing');
+  room.classList.add('flower-dusting');
   flowerDustEnd=setTimeout(()=>{
     flowerDustStarted=-1;flowerDustEnd=0;
-    room.classList.remove('flower-dusting','flower-dancing');onOrnamentChange();
-  },FLOWER_SHOW_MS);
+    room.classList.remove('flower-dusting');onOrnamentChange();
+  },FLOWER_RAIN_MS);
   onOrnamentChange();
-  // Finite, occasional showers; the room can sleep between them.
-  if(!reduced.matches)scheduleFlowerDust(23000+Math.random()*11000);
 }
-function toggleFlower(){
-  if(tvFocused||artFocused||bookReader.open)return;
-  flowerWanted=!flowerWanted;
-  flowerStarted=flowerWanted?performance.now():-1;
-  room.classList.toggle('flower-lit',flowerWanted);
-  stopFlowerDust();
-  if(flowerWanted)scheduleFlowerDust(180);
-  flowerButton.setAttribute('aria-pressed',String(flowerWanted));
-  flowerButton.setAttribute('aria-label',flowerWanted?'Let the sunflower sleep':'Wake the sunflower');
+function clearFlowerPattern(){
+  clearTimeout(flowerPatternTimer);flowerPatternTimer=0;flowerPatternStarted=-1;
+  room.classList.remove('flower-patterning','flower-pattern-0','flower-pattern-1','flower-pattern-2');
+}
+function sleepFlower(){
+  flowerWanted=false;flowerStarted=-1;
+  clearFlowerPattern();stopFlowerDust();
+  room.classList.remove('flower-lit');
+  flowerButton.setAttribute('aria-label','Wake the sunflower');
+  onOrnamentChange();
+}
+function toggleFlower(event){
+  if(tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
+  // Single clicks always give the next of the three patterns. The lamp
+  // remains glowing; a double click or shift-click lets it go to sleep.
+  if(event&&(event.detail===2||event.shiftKey)){sleepFlower();return;}
+  const now=performance.now();
+  if(!flowerWanted)flowerStarted=now;
+  flowerWanted=true;
+  clearFlowerPattern();stopFlowerDust();
+  flowerPattern=(flowerPattern+1)%3;
+  flowerPatternStarted=now;
+  room.classList.add('flower-lit');
+  void flowerPetals.offsetWidth;
+  room.classList.add('flower-patterning','flower-pattern-'+flowerPattern);
+  flowerPatternTimer=setTimeout(()=>{
+    clearFlowerPattern();onOrnamentChange();
+  },FLOWER_PATTERN_MS);
+  if(flowerPattern===2&&!reduced.matches)flowerDustTimer=setTimeout(startFlowerDust,FLOWER_PATTERN_MS+150);
+  flowerButton.setAttribute('aria-label','Light the next sunflower petal pattern');
   onOrnamentChange();
 }
 function hopRabbit(){
@@ -651,7 +653,8 @@ uniform float uFlowerReady;
 uniform float uFlowerLevel;
 uniform float uFlowerAge;
 uniform float uFlowerDust;
-uniform float uFlowerDance;
+uniform float uFlowerPatternTime;
+uniform float uFlowerPattern;
 uniform float uFlowerSeed;
 uniform sampler2D uRabbit;
 uniform float uRabbitReady;
@@ -817,75 +820,42 @@ vec3 fairyDust(vec2 uv,float time){
   }
   return color;
 }
-// Champagne motes are released after the petal waltz. Small
-// circular cores and diffuse halos, no cross-shaped flares or hard sparks.
+// Fine, rare gold dust which settles toward the wooden shelf on the
+// third lighting sequence. A few soft motes, not a fireworks display.
 vec3 sunflowerDust(vec2 uv,float age,float seed){
   vec3 color=vec3(0.);
   vec2 p=uv*CABINET_SIZE;
   float aa=max(.00055,length(fwidth(p))*.43);
-  for(int i=0;i<60;i++){
+  for(int i=0;i<18;i++){
     float j=float(i)+1.+seed*57.13;
     float a=hash(vec2(j,11.4)),b=hash(vec2(j,32.8)),r=hash(vec2(j,57.2)),q=hash(vec2(j,79.7));
-    float life=2.75+q*1.1;
-    float elapsed=age-float(i)*.024-b*.11;
+    float life=1.9+q*.72;
+    float elapsed=age-float(i)*.043-b*.11;
     if(elapsed<0.||elapsed>=life)continue;
     float t=elapsed/life;
-    float x=.276+(a-.5)*.216;
-    float sway=(r-.5)*.145;
-    vec2 center=vec2(x+sway*t+.015*sin(t*7.+j)*sin(t*3.14159265),
-      mix(.378+b*.044,.474+q*.015,pow(t,1.17)));
-    float size=.0017+.0025*pow(r,2.);
+    float x=.276+(a-.5)*.148;
+    vec2 center=vec2(x+(r-.5)*.075*t+.006*sin(t*4.+j)*sin(t*3.14159265),
+      mix(.380+b*.024,.474+q*.015,pow(t,1.13)));
+    float size=max(aa,.0012+.0014*pow(r,2.));
     vec2 d=p-center*CABINET_SIZE;
-    if(any(greaterThan(abs(d),vec2((size+aa)*4.5))))continue;
-    float alpha=smoothstep(0.,.13,t)*(1.-smoothstep(.73,1.,t));
-    alpha*=.72+.28*sin(elapsed*4.8+j);
-    float spread=max(size,aa);
-    float k=dot(d,d)/(spread*spread);
-    float luminance=(.83*exp(-k*1.05)+.31*exp(-k*.18))*alpha;
-    vec3 hue=mix(vec3(1.,.72,.31),vec3(1.,.96,.79),b);
-    color+=hue*luminance;
-  }
-  return color;
-}
-// Rotating lights around the living sunflower. During the chase, a few
-// pearls lead the light around the rim; the trail follows their curved path.
-vec3 petalOrbit(vec2 uv,float age){
-  float envelope=smoothstep(2.65,3.35,age)*(1.-smoothstep(6.05,7.2,age));
-  if(envelope<=.0)return vec3(0.);
-  vec2 p=uv*CABINET_SIZE,center=(FLOWER_MIN+FLOWER_SIZE*vec2(.5,.372))*CABINET_SIZE;
-  float aa=max(.00065,length(fwidth(p))*.4);
-  vec3 color=vec3(0.);
-  for(int i=0;i<18;i++){
-    float j=float(i),stream=step(9.,j),tail=mod(j,9.);
-    float a=-1.57+(age-2.65)*2.58+stream*3.14159265-tail*.175;
-    float r=.078+.018*smoothstep(4.,6.2,age)+.0018*tail;
-    vec2 at=center+vec2(cos(a),sin(a))*r;
-    float size=max(aa,mix(.0032,.00165,tail/8.));
-    vec2 d=p-at;
-    if(any(greaterThan(abs(d),vec2(size*5.))))continue;
+    if(any(greaterThan(abs(d),vec2(size*4.5))))continue;
+    float alpha=smoothstep(0.,.16,t)*(1.-smoothstep(.68,1.,t));
     float k=dot(d,d)/(size*size);
-    float power=pow(1.-tail/10.,1.55);
-    color+=vec3(1.,.91,.60)*(.97*exp(-k)+.34*exp(-k*.16))*power*envelope;
+    color+=mix(vec3(1.,.75,.38),vec3(1.,.96,.80),b)*(.65*exp(-k)+.19*exp(-k*.20))*alpha;
   }
   return color;
 }
-// Wave coordinates are registered to the bloom rather than the bell jar,
-// so each petal lights independently of the glass and stem.
-float petalDance(float angle,float radius,float time){
-  float innerRing=1.-smoothstep(.48,.63,radius);
+// The petals are divided into 16 registered, softly edged lighting
+// sectors. Different, non-rotating groups are illuminated on each click.
+float petalSelect(float angle,float radius,float pattern){
   float theta=angle+.27*(radius-.5);
-  // First the glass petals alternate, then two flowing highlights travel
-  // clockwise around the flower like a mechanical music-box sun.
-  float outer=cos(8.*theta+3.40*time);
-  float inner=cos(5.*theta-3.40*time+.8);
-  float alternate=smoothstep(-.53,.55,mix(outer,inner,innerRing));
-  float a=theta+1.57-2.58*(time-2.65);
-  float sweep=pow(max(0.,cos(a)),5.0);
-  float second=pow(max(0.,cos(a-3.14159265)),8.0)*.82;
-  float chase=clamp(.095+max(sweep,second),0.,1.);
-  float change=smoothstep(2.25,2.9,time);
-  float finale=smoothstep(6.1,7.5,time);
-  return mix(mix(.05+.95*alternate,chase,change),1.,finale);
+  float sector=theta*2.54647909+.35;
+  float index=mod(floor(sector+.5),16.);
+  float selected=pattern<.5?1.-step(.5,mod(index,4.)):
+                 pattern<1.5?1.-step(.5,mod(index,2.)):
+                 1.-step(2.5,mod(index,4.));
+  float edge=1.-smoothstep(.37,.50,abs(sector-floor(sector+.5)));
+  return selected*edge;
 }
 void main(){
   vec2 screen=(gl_FragCoord.xy/uResolution)*2.-1.;
@@ -1096,11 +1066,9 @@ void main(){
         if(uFlowerReady>.5){
           float age=max(0.,uFlowerAge);
           float warm=clamp(uFlowerLevel,0.,1.);
-          float dance=max(0.,uFlowerDance);
-          float stage=uFlowerDance>=0.?smoothstep(.05,.50,dance)*(1.-smoothstep(7.35,8.25,dance)):0.;
-          float rhythm=.5+.5*sin(dance*3.40);
-          float pulse=uFlowerDust>=0.?sin(3.14159265*clamp(uFlowerDust/5.6,0.,1.))*.18:0.;
-          float heartbeat=stage*.16*rhythm;
+          float patternAge=max(0.,uFlowerPatternTime);
+          float stage=uFlowerPatternTime>=0.?(1.-smoothstep(1.15,2.05,patternAge)):0.;
+          float patternReveal=smoothstep(.02,.48,patternAge);
           float heart=smoothstep(.0,.70,age)*warm;
           float petalWake=smoothstep(.27,1.65,age)*warm;
           float glassWake=smoothstep(.75,2.25,age)*warm;
@@ -1112,7 +1080,7 @@ void main(){
             float glow=exp(-pow(d.x/.154,2.)-pow(d.y/.137,2.));
             float amber=exp(-pow(d.x/.237,2.)-pow(d.y/.215,2.));
             float shelfGold=exp(-pow((uv.x-.276)/.163,2.)-pow((uv.y-.491)/.0048,2.));
-            c+=(heart+warm*(pulse+heartbeat))*glow*vec3(.27,.128,.027);
+            c+=heart*glow*vec3(.27,.128,.027);
             c+=glassWake*amber*vec3(.080,.036,.007);
             c+=glassWake*shelfGold*vec3(.135,.071,.018);
           }
@@ -1121,19 +1089,8 @@ void main(){
             vec2 center=vec2(.5,.372);
             vec2 local=(fuv-center)/vec2(.382,.255);
             float radius=length(local);
-            // Gentle rotary sway of the bloom, localized away from the stem
-            // and the glass. Its honeycomb centre turns like a little jewel.
-            float rock=stage*.135*sin(dance*2.0)*(1.-smoothstep(.42,1.08,radius));
-            float co=cos(rock),si=sin(rock);
-            vec2 turned=vec2(co*local.x+si*local.y,-si*local.x+co*local.y);
-            vec2 lookup=center+turned*vec2(.382,.255);
-            vec4 flower=texture(uFlower,lookup);
-            float disc=1.-smoothstep(.235,.295,radius);
-            float jewelTurn=stage*(dance*1.85);
-            float cj=cos(jewelTurn),sj=sin(jewelTurn);
-            vec2 jewel=vec2(cj*turned.x+sj*turned.y,-sj*turned.x+cj*turned.y);
-            flower.rgb=mix(flower.rgb,texture(uFlower,center+jewel*vec2(.382,.255)).rgb,disc*stage);
-            vec2 delta=(lookup-center)/vec2(.30,.238);
+            vec4 flower=texture(uFlower,fuv);
+            vec2 delta=(fuv-center)/vec2(.30,.238);
             float core=exp(-dot(delta,delta)*4.3);
             float inner=exp(-dot(delta,delta)*1.7);
             float petalShape=1.-smoothstep(.82,1.16,radius);
@@ -1147,17 +1104,14 @@ void main(){
             lit=mix(lit,vec3(1.,.91,.60)*(.72+.28*lum),core*heart*.39);
             lit+=vec3(.12,.060,.011)*petals*petalWake;
 
-            float theta=atan(turned.y,turned.x);
-            float waltz=petalDance(theta,radius,dance);
-            float danceMask=petals*smoothstep(.255,.34,radius)*stage*warm;
-            // Strong, clean separation: dim petals are translucent bronze,
-            // illuminated neighbors look like faceted champagne-gold glass.
-            vec3 resting=flower.rgb*vec3(.53,.43,.35);
+            float selected=petalSelect(atan(local.y,local.x),radius,uFlowerPattern);
+            // At first only the chosen petals glow. Unselected petals keep
+            // their original amber texture. Then all softly brighten.
+            float sectionMask=petals*smoothstep(.265,.34,radius)*stage*warm;
+            vec3 resting=flower.rgb*vec3(.57,.48,.38);
             vec3 shining=mix(flower.rgb,vec3(1.,.92,.70)*(.72+.28*lum),.48);
             shining+=vec3(.16,.11,.047)*(.5+.5*lum);
-            lit=mix(lit,mix(resting,shining,waltz),danceMask*.94);
-            float jewelBreath=stage*heart*(.48+.52*rhythm);
-            lit+=vec3(.10,.07,.025)*disc*jewelBreath;
+            lit=mix(lit,mix(resting,shining,selected*patternReveal),sectionMask*.97);
             // Light catches the curved glass shoulders, narrow vertical
             // reflections, brass finial, daisy and golden rim at their own UVs.
             float glassCurve=exp(-pow((length((fuv-vec2(.5,.427))/vec2(.407,.325))-1.)/.045,2.))*(1.-smoothstep(.14,.50,fuv.y));
@@ -1167,15 +1121,12 @@ void main(){
             float brass=exp(-pow((fuv.y-.822)/.015,2.))*exp(-pow((fuv.x-.5)/.45,4.));
             lit+=vec3(.32,.22,.083)*glassWake*(glassCurve*.75+glassSide*.48+finial*.50+brass*.42);
             lit+=vec3(.20,.14,.050)*daisy*daisyWake;
-            lit+=vec3(.24,.13,.030)*pulse*warm*(inner+petals*.45);
             c=mix(c,lit,flower.a);
           }
           // A brief, weightless rain survives outside the narrow silhouette,
           // but never crosses the compartment's wooden shelf or the horse.
           if(uFlowerDust>=0.&&uv.x>.118&&uv.x<.426&&uv.y>.369&&uv.y<.492)
             c+=sunflowerDust(uv,uFlowerDust,uFlowerSeed)*warm;
-          if(uFlowerDance>2.65&&uFlowerDance<7.2&&uv.x>.108&&uv.x<.432&&uv.y>.365&&uv.y<.476)
-            c+=petalOrbit(uv,uFlowerDance)*warm;
         }
         if(uHorseReady>.5){
           vec2 huv=(uv-HORSE_MIN)/HORSE_SIZE;
@@ -1489,10 +1440,11 @@ function draw(){
   const rabbitAge=rabbitStarted<0?-1:(now-rabbitStarted)/1000;
   gl.uniform1f(uFlowerLevel,flowerLevel);
   gl.uniform1f(uFlowerAge,flowerStarted<0||reduced.matches?3:Math.min(flowerAge,3));
-  const flowerShowAge=flowerDustStarted<0?-1:(now-flowerDustStarted)/1000;
-  const flowerDustAge=flowerShowAge-FLOWER_RAIN_AT/1000;
-  gl.uniform1f(uFlowerDance,reduced.matches||flowerShowAge<0||flowerShowAge>=8.25?-1:flowerShowAge);
-  gl.uniform1f(uFlowerDust,flowerShowAge<0||flowerShowAge>=FLOWER_SHOW_MS/1000?-1:reduced.matches?2.15:flowerDustAge>=0?flowerDustAge:-1);
+  const flowerPatternAge=flowerPatternStarted<0?-1:(now-flowerPatternStarted)/1000;
+  const flowerDustAge=flowerDustStarted<0?-1:(now-flowerDustStarted)/1000;
+  gl.uniform1f(uFlowerPatternTime,reduced.matches||flowerPatternAge<0||flowerPatternAge>=FLOWER_PATTERN_MS/1000?-1:flowerPatternAge);
+  gl.uniform1f(uFlowerPattern,Math.max(0,flowerPattern));
+  gl.uniform1f(uFlowerDust,reduced.matches||flowerDustAge<0||flowerDustAge>=FLOWER_RAIN_MS/1000?-1:flowerDustAge);
   gl.uniform1f(uFlowerSeed,flowerDustSeed);
   gl.uniform1f(uRabbitHop,reduced.matches?0:rabbitLift(rabbitAge));
   gl.uniform1f(uRabbitAge,rabbitAge>=0&&rabbitAge<.85?rabbitAge:-1);
@@ -1565,9 +1517,10 @@ function frame(time){
   const flowerMoving=Math.abs(flowerTarget-flowerLevel)>.001;
   if(!flowerMoving)flowerLevel=flowerTarget;
   const sunRising=!reduced.matches&&flowerStarted>=0&&time-flowerStarted<3000;
-  const flowerShower=!reduced.matches&&flowerDustStarted>=0&&time-flowerDustStarted<FLOWER_SHOW_MS;
+  const flowerShower=!reduced.matches&&flowerDustStarted>=0&&time-flowerDustStarted<FLOWER_RAIN_MS;
+  const flowerPatternMoving=!reduced.matches&&flowerPatternStarted>=0&&time-flowerPatternStarted<FLOWER_PATTERN_MS;
   const rabbitHopping=rabbitStarted>=0&&time-rabbitStarted<850;
-  const moving=cameraMoving||lightMoving||moonMoving||dusting||flowerMoving||sunRising||flowerShower||rabbitHopping;
+  const moving=cameraMoving||lightMoving||moonMoving||dusting||flowerMoving||sunRising||flowerShower||flowerPatternMoving||rabbitHopping;
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
@@ -1685,7 +1638,7 @@ moonImage.onload=()=>{
 moonImage.onerror=()=>console.error('Midnight Room: moon lamp unavailable');
 moonImage.src='moon-lamp.webp';
 const uFlowerLevel=gl.getUniformLocation(program,'uFlowerLevel'),uFlowerAge=gl.getUniformLocation(program,'uFlowerAge'),
-      uFlowerDust=gl.getUniformLocation(program,'uFlowerDust'),uFlowerDance=gl.getUniformLocation(program,'uFlowerDance'),uFlowerSeed=gl.getUniformLocation(program,'uFlowerSeed'),
+      uFlowerDust=gl.getUniformLocation(program,'uFlowerDust'),uFlowerPatternTime=gl.getUniformLocation(program,'uFlowerPatternTime'),uFlowerPattern=gl.getUniformLocation(program,'uFlowerPattern'),uFlowerSeed=gl.getUniformLocation(program,'uFlowerSeed'),
       uRabbitHop=gl.getUniformLocation(program,'uRabbitHop'),uRabbitAge=gl.getUniformLocation(program,'uRabbitAge');
 function loadShelfOrnament(unit,name,src,onReady){
   const tex=gl.createTexture(),ready=gl.getUniformLocation(program,name+'Ready');
