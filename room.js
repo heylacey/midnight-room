@@ -21,11 +21,55 @@ const shelf={x:.236,y:.2455,w:.528,h:.1155};
 // meets the bottom open shelf, retaining the native 1199:1312 aspect ratio.
 const moonRect={x:.151,y:.510,w:.2495,h:.1195};
 const cabinetView={centerV:.376,span:.555};
-let moonWanted=false,moonStarted=-1,onMoonChange=()=>{},moonLoaded=false;
+let moonWanted=false,moonStarted=-1,moonDustStarted=-1,onMoonChange=()=>{},moonLoaded=false;
+// Three taps within one and a half seconds unlock a tiny, repeatable secret.
+// Keep the lamp illuminated on the third tap, no matter its initial state.
+let moonTaps=[],dustTimeout=0;
+const dustLayer=document.querySelector('.cabinet-moon-dust');
+for(let i=0;i<28;i++){
+  const seed=n=>{const v=Math.sin((i+1)*78.233+n*12.9898)*43758.5453;return v-Math.floor(v);};
+  const fleck=document.createElement('i');
+  fleck.style.setProperty('--sx', (24+seed(1)*10)+'%');
+  fleck.style.setProperty('--sy',(53+seed(2)*4)+'%');
+  const dx=(seed(3)-.30)*31;
+  fleck.style.setProperty('--mx',(28+dx*.78)+'%');
+  fleck.style.setProperty('--my',(51.45+seed(4)*3.3)+'%');
+  fleck.style.setProperty('--ex',(28+dx+seed(5)*7)+'%');
+  fleck.style.setProperty('--ey',(60.6+seed(6)*1.9)+'%');
+  fleck.style.setProperty('--size',(.65+seed(7)*1.3)+'%');
+  fleck.style.setProperty('--delay',(i*.022)+'s');
+  fleck.style.setProperty('--duration',(2.0+seed(8)*.85)+'s');
+  fleck.style.setProperty('--twinkle',(seed(9)*.4)+'s');
+  dustLayer.append(fleck);
+}
+function stopMoonDust(){
+  moonDustStarted=-1;
+  clearTimeout(dustTimeout);
+  room.classList.remove('moon-dusting');
+}
+function startMoonDust(now){
+  stopMoonDust();
+  moonDustStarted=now;
+  // Restart the finite CSS animations even for a second successful triple tap.
+  void dustLayer.offsetWidth;
+  room.classList.add('moon-dusting');
+  dustTimeout=setTimeout(()=>{room.classList.remove('moon-dusting');},3600);
+}
 function toggleMoon(){
   if(tvFocused||artFocused||bookReader.open)return;
-  moonWanted=!moonWanted;
-  moonStarted=moonWanted?performance.now():-1;
+  const now=performance.now();
+  moonTaps=moonTaps.filter(t=>now-t<=1500);
+  moonTaps.push(now);
+  const secret=moonTaps.length===3;
+  if(secret){
+    moonTaps=[];
+    moonWanted=true;
+    startMoonDust(now);
+  }else{
+    moonWanted=!moonWanted;
+    if(!moonWanted)stopMoonDust();
+  }
+  moonStarted=moonWanted?now:-1;
   moonButton.setAttribute('aria-pressed',String(moonWanted));
   moonButton.setAttribute('aria-label',moonWanted?'Turn moon lamp off':'Turn moon lamp on');
   room.classList.toggle('moon-lit',moonWanted);
@@ -190,6 +234,8 @@ uniform sampler2D uMoon;
 uniform float uMoonReady;
 uniform float uMoonLevel;
 uniform float uMoonPulse;
+uniform float uMoonDust;
+uniform float uMoonShake;
 uniform sampler2D uBooks;
 uniform float uBooksReady;
 uniform vec2 uMissingSpine;
@@ -319,6 +365,34 @@ float crossConstellation(vec2 p,float phase){
               lightSegment(p,left,mid)+lightSegment(p,mid,right);
   float trace=smoothstep(1.7,2.8,phase);
   return fade*reveal*(central+stars*trace+.36*lines*trace);
+}
+// Iridescent, fine dust released by the little shake. Each mote has its
+// own size, drift and lifetime. Everything is attached to the cabinet plane.
+vec3 fairyDust(vec2 uv,float time){
+  vec2 p=uv*CABINET_SIZE;
+  vec3 color=vec3(0.);
+  for(int i=0;i<28;i++){
+    float j=float(i)+1.;
+    float a=hash(vec2(j,15.7)),b=hash(vec2(j,38.2));
+    float r=hash(vec2(j,73.1)),s=hash(vec2(j,91.4));
+    float life=2.0+s*.85;
+    float age=time-float(i)*.022;
+    if(age<0.||age>=life)continue;
+    float t=age/life;
+    vec2 start=vec2(.24+a*.10,.530+b*.04);
+    vec2 peak=vec2(.28+(r-.30)*.31*.78,.5145+s*.033);
+    vec2 end=vec2(.28+(r-.30)*.31+b*.07,.606+a*.019);
+    vec2 center=mix(mix(start,peak,t),mix(peak,end,t),t);
+    // The arc lifts briefly and then settles on the shelf.
+    center.y-=.033*sin(3.14159265*t);
+    center.x+=.013*sin(t*9.+j)*sin(3.14159265*t);
+    float size=.0018+.0023*hash(vec2(j,43.2));
+    float alpha=smoothstep(0.,.08,t)*(1.-smoothstep(.67,1.,t));
+    float twinkle=.65+.35*sin(age*9.+j*2.2);
+    vec3 hue=mix(vec3(1.,.93,.74),vec3(.75,.90,1.),b*.68);
+    color+=hue*moonStar(p,center*CABINET_SIZE,size)*alpha*twinkle;
+  }
+  return color;
 }
 void main(){
   vec2 screen=(gl_FragCoord.xy/uResolution)*2.-1.;
@@ -506,7 +580,16 @@ void main(){
               c+=vec3(.99,.74,.35)*reflected*uMoonLevel;
             }
           }
-          vec2 muv=(uv-MOON_MIN)/MOON_SIZE;
+          vec2 moonUV=uv;
+          if(uMoonShake>.0){
+            // Inverse rotation about the resting foot keeps the object grounded.
+            vec2 pivot=MOON_MIN+MOON_SIZE*vec2(.50,.978);
+            float angle=.085*sin(uMoonShake*23.)*exp(-uMoonShake*3.1)*(1.-smoothstep(.62,.92,uMoonShake));
+            vec2 local=(uv-pivot)*CABINET_SIZE;
+            float co=cos(angle),si=sin(angle);
+            moonUV=pivot+vec2(co*local.x-si*local.y,si*local.x+co*local.y)/CABINET_SIZE;
+          }
+          vec2 muv=(moonUV-MOON_MIN)/MOON_SIZE;
           if(all(greaterThanEqual(muv,vec2(0.))) && all(lessThanEqual(muv,vec2(1.)))){
             vec4 moon=texture(uMoon,muv);
             float globe=1.-smoothstep(.95,1.06,length((muv-vec2(.520,.430))/vec2(.345,.310)));
@@ -514,16 +597,11 @@ void main(){
             vec3 asleep=mix(moon.rgb*.76,mix(vec3(lum)*vec3(.39,.43,.50),moon.rgb*.39,.24),globe);
             vec3 awake=moon.rgb*vec3(1.02,1.,.96);
             vec3 illuminated=mix(asleep,awake,uMoonLevel);
-            if(uMoonPulse>=0. && uMoonPulse<1.65){
-              // A mote starts at the pendant star, travels into the globe,
-              // and dissolves into its reflected light.
-              float flow=smoothstep(.10,1.28,uMoonPulse);
-              vec2 mote=mix(vec2(.409,.099),vec2(.520,.430),flow);
-              float sparkle=moonStar((muv-mote)*vec2(1.,1.095),vec2(0.),.018);
-              illuminated+=vec3(.9,.66,.30)*sparkle*(1.-smoothstep(1.15,1.65,uMoonPulse));
-            }
             c=mix(c,illuminated,moon.a);
           }
+          // In front of the lamp: no wandering spark on an ordinary click.
+          if(uMoonDust>=0. && uMoonDust<3.6 && uv.x>.118 && uv.x<.878 && uv.y>.502 && uv.y<.629)
+            c+=fairyDust(uv,uMoonDust);
         }
         // The book row is exactly registered to the second shelf in cabinet UVs.
         vec2 buv=(uv-vec2(.236,.2455))/vec2(.528,.1155);
@@ -775,6 +853,9 @@ function draw(){
   gl.uniform1f(uMoonLevel,moonLevel);
   const elapsed=moonStarted<0?-1:(performance.now()-moonStarted)/1000;
   gl.uniform1f(uMoonPulse,elapsed<0||elapsed>=6.5?-1:(reduced.matches?3.0:elapsed));
+  const dustAge=moonDustStarted<0?-1:(performance.now()-moonDustStarted)/1000;
+  gl.uniform1f(uMoonDust,dustAge<0||dustAge>=3.6?-1:(reduced.matches?1.0:dustAge));
+  gl.uniform1f(uMoonShake,!reduced.matches&&dustAge>0&&dustAge<.92?dustAge:0);
   gl.uniform1f(uTvOn,tvWanted?1:0);
   if(tvWanted&&uploadedBroadcast!==broadcast.revision){
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,tvTexture);
@@ -824,7 +905,8 @@ function frame(time){
   const moonMoving=Math.abs(moonTarget-moonLevel)>.001;
   if(!moonMoving)moonLevel=moonTarget;
   const reflecting=moonStarted>=0&&time-moonStarted<6500;
-  const moving=cameraMoving||lightMoving||moonMoving||reflecting;
+  const dusting=moonDustStarted>=0&&time-moonDustStarted<3600;
+  const moving=cameraMoving||lightMoving||moonMoving||reflecting||dusting;
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
@@ -921,7 +1003,8 @@ booksImage.onerror=()=>console.error('Midnight Room: virtue books unavailable');
 booksImage.src='virtue-books.webp';
 // Local original lamp image, on its own texture unit; all other decor unchanged.
 const moonTexture=gl.createTexture(),uMoonReady=gl.getUniformLocation(program,'uMoonReady'),
-      uMoonLevel=gl.getUniformLocation(program,'uMoonLevel'),uMoonPulse=gl.getUniformLocation(program,'uMoonPulse');
+      uMoonLevel=gl.getUniformLocation(program,'uMoonLevel'),uMoonPulse=gl.getUniformLocation(program,'uMoonPulse'),
+      uMoonDust=gl.getUniformLocation(program,'uMoonDust'),uMoonShake=gl.getUniformLocation(program,'uMoonShake');
 gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,moonTexture);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
@@ -930,7 +1013,7 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
 gl.generateMipmap(gl.TEXTURE_2D);
 gl.uniform1i(gl.getUniformLocation(program,'uMoon'),7);
-gl.uniform1f(uMoonReady,0);gl.uniform1f(uMoonLevel,0);gl.uniform1f(uMoonPulse,-1);
+gl.uniform1f(uMoonReady,0);gl.uniform1f(uMoonLevel,0);gl.uniform1f(uMoonPulse,-1);gl.uniform1f(uMoonDust,-1);gl.uniform1f(uMoonShake,0);
 const moonImage=new Image();
 moonImage.onload=()=>{
   gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,moonTexture);
