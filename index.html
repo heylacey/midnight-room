@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1320">
 <title>Midnight Room</title>
-<link rel="stylesheet" href="room.css?v=64">
+<link rel="stylesheet" href="room.css?v=65">
 <link rel="stylesheet" href="booklet.css?v=37">
 <link rel="stylesheet" href="virtue-reader.css?v=46">
 </head>
 <body>
-<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Select the cabinet to walk closer, or select any of its nine books to read it. Select the moon lamp on the lowest open shelf to switch it on and off, the rabbit to make it hop, the horse to make it rear, or the golden flower above to explore three petal-lighting patterns; double-click it to switch the sunflower off. Select the peppermint jar on the top shelf to open it and receive a candy. Select the television to approach it and play the LaceyDaisy intro followed by the music collection booklet; select again or press Escape to turn it off and return." tabindex="0">
+<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Select the cabinet to walk closer, or select any of its nine books to read it. Select the moon lamp on the lowest open shelf to switch it on and off, the rabbit to make it hop, the horse to make it rear, or the golden flower above to explore three petal-lighting patterns; Shift-click the sunflower to switch it off. Double-click any shelf ornament, photo frame or book to approach it in first person; double-click again, choose Step back, or press Escape to return to the dresser. The moon’s quick triple-click still releases fairy dust. Select the peppermint jar on the top shelf to open it and receive a candy. Select the television to approach it and play the LaceyDaisy intro followed by the music collection booklet; select again or press Escape to turn it off and return." tabindex="0">
   <div class="fallback" aria-hidden="true">
     <div class="fallback-wall"><img class="fallback-art" src="framed-wonderland-detail.webp" alt=""><div class="fallback-tv"><canvas id="broadcast-screen" width="960" height="540" hidden></canvas></div></div>
     <div class="fallback-floor"></div>
@@ -35,19 +35,15 @@
   <button id="lamp-action" class="scene-control" type="button" aria-label="Turn floor lamp on" aria-pressed="false"></button>
   <button id="cabinet-action" class="scene-control" type="button" aria-label="Walk closer to the bookcase" aria-pressed="false"></button>
   <button id="moon-action" class="scene-control" type="button" aria-label="Turn moon lamp on" aria-pressed="false" hidden></button>
-  <button id="flower-action" class="scene-control" type="button" aria-label="Wake the sunflower" title="Click for a new petal pattern; double-click to turn off" hidden></button>
+  <button id="flower-action" class="scene-control" type="button" aria-label="Wake the sunflower" title="Click for a petal pattern; double-click to inspect; Shift-click to turn off" hidden></button>
   <button id="rabbit-action" class="scene-control" type="button" aria-label="Make the porcelain rabbit hop" hidden></button>
   <button id="horse-action" class="scene-control" type="button" aria-label="Make the porcelain horse rear up and neigh" hidden></button>
   <button id="peppermint-action" class="scene-control" type="button" aria-label="Open the peppermint jar and offer a candy" aria-pressed="false" hidden></button>
-  <button id="memory-action" class="scene-control" type="button" aria-label="Zoom in on the changing family portrait" aria-haspopup="dialog" hidden></button>
+  <button id="memory-action" class="scene-control" type="button" aria-label="Inspect the changing family portrait" hidden></button>
   <div id="peppermint-note" role="status" aria-live="polite" hidden>ever got sugar from a stranger?</div>
   <div id="virtue-spines" aria-label="Fruit of the Spirit books"></div>
   <button id="cabinet-return" type="button" hidden>‹ Return to the room</button>
 </main>
-<dialog id="memory-viewer" aria-label="Family portraits">
-  <canvas id="memory-enlarged" width="543" height="724" role="img" aria-label="Changing family portraits in the original gold daisy frame"></canvas>
-  <button id="memory-close" type="button" aria-label="Close portrait and return to the dresser" autofocus>×</button>
-</dialog>
 <dialog id="virtue-reader" aria-labelledby="virtue-title">
   <div class="reader-shade" aria-hidden="true"></div>
   <div class="reader-world">
@@ -105,6 +101,6 @@
 <script src="booklet.js?v=37"></script>
 <script src="broadcast.js?v=37"></script>
 <script src="virtue-reader.js?v=50"></script>
-<script src="room.js?v=64"></script>
+<script src="room.js?v=65"></script>
 </body>
 </html>

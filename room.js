@@ -22,9 +22,6 @@ const rabbitButton=document.getElementById('rabbit-action');
 const horseButton=document.getElementById('horse-action');
 const jarButton=document.getElementById('peppermint-action');
 const memoryButton=document.getElementById('memory-action');
-const memoryViewer=document.getElementById('memory-viewer');
-const memoryEnlarged=document.getElementById('memory-enlarged');
-const memoryClose=document.getElementById('memory-close');
 let memoryReady=false;
 const cabinetReturn=document.getElementById('cabinet-return');
 const bookReader=document.getElementById('virtue-reader');
@@ -43,6 +40,65 @@ const horseRect={x:.44,y:.361,w:.316,h:.134};
 // Native 400:500 canvas, centered on the first shelf and grounded at v=.2348.
 const jarRect={x:.402875,y:.1283,w:.19425,h:.1065};
 const cabinetView={centerV:.376,span:.555};
+// Cabinet objects have persistent world-registered inspection bounds. The
+// camera moves in the same room, rather than scaling an object into a popup.
+const inspectRects={
+  moon:moonRect,flower:flowerRect,rabbit:{x:rabbitRect.x,y:rabbitRect.y-.025,w:rabbitRect.w,h:rabbitRect.h+.025},
+  horse:horseRect,jar:jarRect,memory:{x:.660,y:.526,w:.177,h:.103},
+  ...Object.fromEntries(bookTitles.map((_,i)=>['book-'+i,{
+    x:shelf.x+shelf.w*spineEdges[i],y:shelf.y,
+    w:shelf.w*(spineEdges[i+1]-spineEdges[i]),h:shelf.h
+  }]))
+};
+let inspectTarget=null;
+const pendingShelfGestures=new Set();
+function cancelShelfGestures(){for(const cancel of pendingShelfGestures)cancel();}
+function setInspection(key){
+  inspectTarget=key;
+  room.classList.toggle('inspecting',key!==null);
+  if(key!==null)room.dataset.inspect=key;else delete room.dataset.inspect;
+  cabinetReturn.textContent=key!==null?'‹ Step back':'‹ Return to the room';
+  cabinetReturn.setAttribute('aria-label',key!==null?'Step back to the dresser':'Return to the room');
+  cabinetButton.setAttribute('aria-label',key!==null?'Step back to the dresser':cabinetFocused?'Return to the room':'Walk closer to the bookcase');
+}
+let onInspectChange=key=>{
+  if(tvFocused||artFocused||bookReader.open)return;
+  cancelShelfGestures();
+  if(key!==null)setCabinetFocus(true);
+  setInspection(key);resizeFallbackBooks();
+};
+function inspectObject(key){
+  if(!Object.hasOwn(inspectRects,key))return;
+  onInspectChange(inspectTarget===key?null:key);
+}
+// A double click is a camera gesture, never two activations. The moon alone
+// waits for a possible third click, preserving its original secret.
+const SHELF_CLICK_MS=340;
+function bindShelfGesture(button,key,single,triple=null){
+  let count=0,timer=0,lastEvent=null;
+  const cancel=()=>{clearTimeout(timer);timer=0;count=0;lastEvent=null;};
+  pendingShelfGestures.add(cancel);
+  const settle=()=>{
+    const n=count,e=lastEvent;cancel();
+    if(tvFocused||artFocused||bookReader.open||button.hidden)return;
+    if(n===2)inspectObject(key);
+    else if(n===1&&single)single(e);
+  };
+  button.setAttribute('aria-description','Double-click or Shift+Enter to inspect; repeat to step back.');
+  button.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.shiftKey){e.preventDefault();cancel();inspectObject(key);}
+  });
+  button.addEventListener('click',e=>{
+    if(tvFocused||artFocused||bookReader.open||button.hidden)return;
+    if(e.detail===0){cancel();if(single)single(e);else inspectObject(key);return;}
+    if(key==='flower'&&e.shiftKey){cancel();single(e);return;}
+    clearTimeout(timer);count++;lastEvent=e;
+    if(count===3&&triple){cancel();triple();return;}
+    if(count===2&&!triple){cancel();inspectObject(key);return;}
+    timer=setTimeout(settle,SHELF_CLICK_MS);
+  });
+  button.addEventListener('dblclick',e=>{e.preventDefault();});
+}
 let moonWanted=false,moonDustStarted=-1,onMoonChange=()=>{},moonLoaded=false;
 // Three taps within one and a half seconds unlock a tiny, repeatable secret.
 // Keep the lamp illuminated on the third tap, no matter its initial state.
@@ -96,8 +152,13 @@ function toggleMoon(){
   room.classList.toggle('moon-lit',moonWanted);
   onMoonChange();
 }
-moonButton.addEventListener('click',toggleMoon);
-let cabinetFocused=false,onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
+function moonTripleTap(){
+  moonTaps=[];moonWanted=true;startMoonDust(performance.now());
+  moonButton.setAttribute('aria-pressed','true');moonButton.setAttribute('aria-label','Turn moon lamp off');
+  room.classList.add('moon-lit');onMoonChange();
+}
+bindShelfGesture(moonButton,'moon',toggleMoon,moonTripleTap);
+let cabinetFocused=false,onCabinetChange=()=>{cancelShelfGestures();if(inspectTarget!==null){onInspectChange(null);return;}setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
 let flowerWanted=false,flowerStarted=-1,flowerLoaded=false,rabbitLoaded=false,rabbitStarted=-1;
 let onOrnamentChange=()=>{},rabbitTimer=0;
 let flowerPattern=-1,flowerPatternStarted=-1,flowerPatternTimer=0;
@@ -142,7 +203,7 @@ function stopFlowerDust(){
   room.classList.remove('flower-dusting');
 }
 function startFlowerDust(){
-  if(!flowerWanted||reduced.matches||document.hidden||tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
+  if(!flowerWanted||reduced.matches||document.hidden||tvFocused||artFocused||bookReader.open)return;
   flowerDustStarted=performance.now();flowerDustSeed=(flowerDustSeed+1)%97;
   room.classList.add('flower-dusting');
   flowerDustEnd=setTimeout(()=>{
@@ -163,10 +224,10 @@ function sleepFlower(){
   onOrnamentChange();
 }
 function toggleFlower(event){
-  if(tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
+  if(tvFocused||artFocused||bookReader.open)return;
   // Single clicks always give the next of the three patterns. The lamp
-  // remains glowing; a double click or shift-click lets it go to sleep.
-  if(event&&(event.detail===2||event.shiftKey)){sleepFlower();return;}
+  // remains glowing; Shift-click lets it go to sleep. Double-click inspects.
+  if(event&&event.shiftKey){sleepFlower();return;}
   const now=performance.now();
   if(!flowerWanted)flowerStarted=now;
   flowerWanted=true;
@@ -198,8 +259,8 @@ function rabbitLift(age){
   if(age<.48){const p=age/.48;return .025*4*p*(1-p);}
   const p=(age-.48)/.37;return .013*4*p*(1-p);
 }
-flowerButton.addEventListener('click',toggleFlower);
-rabbitButton.addEventListener('click',hopRabbit);
+bindShelfGesture(flowerButton,'flower',toggleFlower);
+bindShelfGesture(rabbitButton,'rabbit',hopRabbit);
 let onBookOpen=()=>{},onBookSelectionChanged=()=>{},removedSpine=null;
 let horseFramesReady=false,horsePose=0,horseRearing=false,horseTimer=0;
 let onHorseChange=()=>{},horseRevision=0,horseImages=[];
@@ -244,7 +305,7 @@ function rearHorse(){
   };
   next();
 }
-horseButton.addEventListener('click',rearHorse);
+bindShelfGesture(horseButton,'horse',rearHorse);
 // The uploaded .gif is actually one transparent PNG. Animate its real lid,
 // jar body and one of its own candy swirls instead of inventing a new jar.
 let jarLoaded=false,jarOpen=false,jarProgress=0,jarNoteVisible=false,jarFrame=0,jarRevision=0;
@@ -312,7 +373,7 @@ function loadPeppermint(){
   };jarArt.onerror=()=>console.error('Midnight Room: peppermint jar unavailable');jarArt.src='peppermint-jar.png';
 }
 function togglePeppermint(){
-  if(!jarLoaded||jarOpen||tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
+  if(!jarLoaded||jarOpen||tvFocused||artFocused||bookReader.open)return;
   jarOpen=true;
   jarButton.setAttribute('aria-pressed','true');
   jarButton.setAttribute('aria-label','Offering a peppermint');
@@ -339,7 +400,7 @@ function togglePeppermint(){
   }
   tick(start);
 }
-jarButton.addEventListener('click',togglePeppermint);
+bindShelfGesture(jarButton,'jar',togglePeppermint);
 
 const shelfLeft=document.querySelector('.cabinet-books'),shelfRight=document.querySelector('.cabinet-books-right');
 function selectSpine(index){
@@ -365,9 +426,9 @@ const bookButtons=bookTitles.map((title,i)=>{
   const button=document.createElement('button');
   button.type='button';button.className='scene-control virtue-spine';button.hidden=true;
   button.setAttribute('aria-label','Open '+title);button.title=title;
-  button.addEventListener('click',()=>{
+  bindShelfGesture(button,'book-'+i,()=>{
     if(tvFocused||artFocused||bookReader.open)return;
-    onBookOpen();
+    cancelShelfGestures();onBookOpen();
     window.VirtueReader.take({
       title,color:bookColors[i],left:spineEdges[i],right:spineEdges[i+1],
       source:button,
@@ -382,8 +443,11 @@ function resizeFallbackBooks(){
   const w=c.offsetWidth,h=c.offsetHeight;if(!w||!h)return;
   let left=r.width*.83-w/2,top=r.height*.83-h,scale=1;
   if(cabinetFocused){
-    scale=Math.min(r.width*.83/w,r.height*.88/(h*cabinetView.span));
-    const tx=r.width*.5-(left+w/2)*scale,ty=r.height*.48-(top+h*cabinetView.centerV)*scale;
+    const rect=inspectTarget!==null?inspectRects[inspectTarget]:null;
+    const u=rect?rect.x+rect.w*.5:.5,v=rect?rect.y+rect.h*.5:cabinetView.centerV;
+    scale=rect?Math.min(r.width*.76/(w*rect.w),r.height*.72/(h*rect.h)):
+               Math.min(r.width*.83/w,r.height*.88/(h*cabinetView.span));
+    const tx=r.width*.5-(left+w*u)*scale,ty=r.height*(rect ? .5 : .48)-(top+h*v)*scale;
     fallback.style.setProperty('--cabinet-scale',scale);
     fallback.style.setProperty('--cabinet-x',tx+'px');fallback.style.setProperty('--cabinet-y',ty+'px');
     left=left*scale+tx;top=top*scale+ty;
@@ -400,13 +464,14 @@ function resizeFallbackBooks(){
   place(jarButton,left+(jarRect.x+.018)*w*scale,top+(jarRect.y+jarRect.h*.18)*h*scale,(jarRect.w-.036)*w*scale,jarRect.h*.82*h*scale);
   jarButton.hidden=jarButton.hidden||!jarLoaded;
   place(memoryButton,left+.660*w*scale,top+.526*h*scale,.177*w*scale,.103*h*scale);
-  memoryButton.hidden=memoryButton.hidden||!cabinetFocused||!memoryReady;
+  memoryButton.hidden=memoryButton.hidden||!memoryReady;
   positionJarNote([left+(jarRect.x+jarRect.w*.85)*w*scale,top+(jarRect.y+jarRect.h*.376)*h*scale],r);
   bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
 }
 
 let tvWanted=false,tvFocused=false,onTvChange=()=>{resizeFallbackTV();};
 function toggleTV(){
+  cancelShelfGestures();
   tvWanted=!tvWanted;
   tvButton.setAttribute('aria-pressed',String(tvWanted));
   tvButton.setAttribute('aria-label',tvWanted?'Turn television off':'Turn television on — play LaceyDaisy intro');
@@ -463,7 +528,7 @@ room.addEventListener('click',e=>{
   if(artFocused&&!e.target.closest?.('.scene-control'))onArtChange();
 });
 document.addEventListener('keydown',e=>{
-  if(bookReader.open||memoryViewer.open)return;
+  if(bookReader.open)return;
   if((e.key==='Escape'||e.key==='Home')&&cabinetFocused){e.preventDefault();onCabinetChange();}
   else if((e.key==='Escape'||e.key==='Home')&&tvFocused){
     e.preventDefault();toggleTV();
@@ -488,37 +553,8 @@ const memoryCtx=memoryFrame.getContext('2d',{alpha:true});
 const memorySources=['memory-01.webp','memory-02.webp','memory-03.webp','memory-04.webp','memory-05.webp'];
 const MEMORY_HOLD_MS=4000,MEMORY_GLITCH_MS=280;
 let memoryRevision=0,onMemoryChange=()=>{};
-const memoryLargeCtx=memoryEnlarged.getContext('2d',{alpha:true});
-function drawMemoryCloseup(){
-  if(!memoryLargeCtx)return;
-  memoryLargeCtx.clearRect(0,0,memoryEnlarged.width,memoryEnlarged.height);
-  memoryLargeCtx.drawImage(memoryFrame,0,0,memoryEnlarged.width,memoryEnlarged.height);
-}
-function openMemory(){
-  if(!memoryReady||!cabinetFocused||tvFocused||artFocused||bookReader.open||memoryViewer.open)return;
-  const from=memoryButton.getBoundingClientRect();
-  drawMemoryCloseup();
-  memoryViewer.showModal();
-  const to=memoryEnlarged.getBoundingClientRect();
-  if(!reduced.matches&&memoryEnlarged.animate&&from.width>0&&to.width>0){
-    const x=from.left+from.width/2-to.left-to.width/2;
-    const y=from.top+from.height/2-to.top-to.height/2;
-    memoryEnlarged.animate([
-      {transform:'translate('+x+'px,'+y+'px) scale('+Math.min(from.width/to.width,from.height/to.height)+')'},
-      {transform:'none'}
-    ],{duration:480,easing:'cubic-bezier(.22,.61,.36,1)'});
-  }
-}
-function closeMemory(){
-  if(memoryViewer.open)memoryViewer.close();
-}
-memoryButton.addEventListener('click',openMemory);
-memoryClose.addEventListener('click',closeMemory);
-memoryViewer.addEventListener('click',e=>{
-  if(e.target===memoryViewer||e.target===memoryEnlarged)closeMemory();
-});
-memoryViewer.addEventListener('cancel',e=>{e.preventDefault();closeMemory();});
-memoryViewer.addEventListener('close',()=>{if(!memoryButton.hidden)memoryButton.focus({preventScroll:true});});
+// The photograph stays on its shelf, using the same live slideshow texture.
+bindShelfGesture(memoryButton,'memory',null);
 
 function startMemoryFrame(){
   if(!memoryCtx)return;
@@ -582,7 +618,6 @@ function startMemoryFrame(){
       memoryCtx.drawImage(scratch,0,0);
       const first=!memoryReady;memoryReady=true;
       memoryRevision++;onMemoryChange();
-      if(memoryViewer.open)drawMemoryCloseup();
       if(first&&!room.classList.contains('ready'))resizeFallbackBooks();
     }
     let index=0;
@@ -1338,8 +1373,35 @@ function aimAtCabinet(pos){
   const dx=cabinetCenter[0]-pos[0],dy=cabinetCenter[1]-pos[1],dz=cabinetCenter[2]-pos[2];
   return [Math.atan2(dx,-dz),Math.atan2(dy,Math.hypot(dx,dz))];
 }
+function inspectionCenter(key){
+  const r=inspectRects[key];
+  return [cabinetBase[0]+(r.x+r.w*.5-.5)*cabinetWidth,
+          cabinetBase[1]+(1-r.y-r.h*.5)*cabinetHeight,cabinetBase[2]];
+}
+function closeInspection(key){
+  const rect=inspectRects[key],center=inspectionCenter(key);
+  const v=room.getBoundingClientRect(),aspect=Math.max(.1,v.width/Math.max(1,v.height));
+  const ty=clamp(.79/aspect,.36,.64);
+  // Fit the whole object and keep the genuine shelf around it in the frame.
+  const distance=Math.max(rect.w*cabinetWidth/(2*ty*aspect*.76),
+      rect.h*cabinetHeight/(2*ty*.72),.28);
+  return [center[0],center[1],center[2]+distance];
+}
+function aimAtInspection(pos,key){
+  const p=inspectionCenter(key),dx=p[0]-pos[0],dy=p[1]-pos[1],dz=p[2]-pos[2];
+  return [Math.atan2(dx,-dz),Math.atan2(dy,Math.hypot(dx,dz))];
+}
+onInspectChange=key=>{
+  if(!loaded||!cabinetLoaded||tvFocused||artFocused||bookReader.open||flight)return;
+  cancelShelfGestures();setCabinetFocus(true);setInspection(key);drag=null;
+  flight={kind:'inspect',key,approach:true,start:performance.now(),
+          duration:key===null?1050:1250,position:camera.slice(),yaw,pitch};
+  schedule();
+};
 onCabinetChange=()=>{
   if(!loaded||!cabinetLoaded||tvFocused||artFocused||bookReader.open||(flight&&!cabinetFocused))return;
+  cancelShelfGestures();
+  if(inspectTarget!==null){onInspectChange(null);return;}
   const approach=!cabinetFocused;setCabinetFocus(approach);drag=null;
   flight={kind:'cabinet',approach,start:performance.now(),duration:approach?1500:1300,position:camera.slice(),yaw,pitch};schedule();
 };
@@ -1438,7 +1500,7 @@ function updateControls(){
   placeControl(rabbitButton,corners(rabbitRect.x,rabbitRect.y-.025,rabbitRect.x+rabbitRect.w,rabbitRect.y+rabbitRect.h),r,shelfReady&&rabbitLoaded);
   placeControl(horseButton,corners(.470,.375,.721,.491),r,shelfReady&&horseFramesReady);
   placeControl(jarButton,corners(jarRect.x+.018,jarRect.y+jarRect.h*.18,jarRect.x+jarRect.w-.018,jarRect.y+jarRect.h),r,shelfReady&&jarLoaded);
-  placeControl(memoryButton,corners(.660,.526,.837,.629),r,shelfReady&&cabinetFocused&&memoryReady);
+  placeControl(memoryButton,corners(.660,.526,.837,.629),r,shelfReady&&memoryReady);
   positionJarNote(shelfReady?projectPoint(cabinetPoint(jarRect.x+jarRect.w*.85,jarRect.y+jarRect.h*.376),r):null,r);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
@@ -1502,11 +1564,13 @@ function frame(time){
   if(flight){
     const progress=reduced.matches?1:clamp((time-flight.start)/flight.duration,0,1);
     const travel=smooth(progress);
-    const end=flight.approach?(flight.kind==='tv'?closeTV():flight.kind==='cabinet'?closeCabinet():closeCamera()):homeCamera;
+    const end=flight.kind==='inspect'?(flight.key===null?closeCabinet():closeInspection(flight.key)):
+      flight.approach?(flight.kind==='tv'?closeTV():flight.kind==='cabinet'?closeCabinet():closeCamera()):homeCamera;
     camera=flight.position.map((value,i)=>mix(value,end[i],travel));
     if(flight.approach){
       // Turn toward the artwork first, then actually move toward it in the 3D room.
-      const aim=flight.kind==='tv'?aimAtTV(camera):flight.kind==='cabinet'?aimAtCabinet(camera):aimAtArt(camera),turn=smooth(clamp(progress/.50,0,1));
+      const aim=flight.kind==='inspect'?(flight.key===null?aimAtCabinet(camera):aimAtInspection(camera,flight.key)):
+        flight.kind==='tv'?aimAtTV(camera):flight.kind==='cabinet'?aimAtCabinet(camera):aimAtArt(camera),turn=smooth(clamp(progress/.50,0,1));
       yaw=mix(flight.yaw,aim[0],turn);pitch=mix(flight.pitch,aim[1],turn);
     }else{
       yaw=mix(flight.yaw,0,travel);pitch=mix(flight.pitch,0,travel);
@@ -1515,6 +1579,8 @@ function frame(time){
     if(progress===1){flight=null;}else cameraMoving=true;
   }else if(tvFocused){
     camera=closeTV();[yaw,pitch]=aimAtTV(camera);targetYaw=yaw;targetPitch=pitch;
+  }else if(inspectTarget!==null){
+    camera=closeInspection(inspectTarget);[yaw,pitch]=aimAtInspection(camera,inspectTarget);targetYaw=yaw;targetPitch=pitch;
   }else if(cabinetFocused){
     camera=closeCabinet();[yaw,pitch]=aimAtCabinet(camera);targetYaw=yaw;targetPitch=pitch;
   }else if(artFocused){
@@ -1581,14 +1647,16 @@ room.addEventListener('keydown',e=>{
   e.preventDefault();
 });
 new ResizeObserver(()=>{dirty=true;schedule();}).observe(room);
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;flight=null;setArtFocus(false);setCabinetFocus(false);onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};resizeFallbackBooks();onTvChange=resizeFallbackTV;resizeFallbackTV();onArtChange=()=>{resizeFallbackApproach();setArtFocus(!artFocused);resizeFallbackBooks();};});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();room.classList.remove('ready');loaded=false;flight=null;setArtFocus(false);setCabinetFocus(false);setInspection(null);
+  onInspectChange=key=>{cancelShelfGestures();if(key!==null)setCabinetFocus(true);setInspection(key);resizeFallbackBooks();};
+  onCabinetChange=()=>{cancelShelfGestures();if(inspectTarget!==null){onInspectChange(null);return;}setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};resizeFallbackBooks();onTvChange=resizeFallbackTV;resizeFallbackTV();onArtChange=()=>{resizeFallbackApproach();setArtFocus(!artFocused);resizeFallbackBooks();};});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 const image=new Image();
 image.onload=()=>{
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   gl.generateMipmap(gl.TEXTURE_2D);
-  loaded=true;lampLevel=lampWanted?1:0;moonLevel=moonWanted?1:0;flowerLevel=flowerWanted?1:0;draw();room.classList.add('ready');if(tvFocused)startTVFlight();else if(moonDustStarted>=0||flowerStarted>=0||rabbitStarted>=0)schedule();
+  loaded=true;lampLevel=lampWanted?1:0;moonLevel=moonWanted?1:0;flowerLevel=flowerWanted?1:0;draw();room.classList.add('ready');if(tvFocused)startTVFlight();else if(cabinetFocused||artFocused||moonDustStarted>=0||flowerStarted>=0||rabbitStarted>=0)schedule();
 };
 image.onerror=()=>console.error('Midnight Room: wallpaper unavailable');
 image.src='royal-damask.webp';
