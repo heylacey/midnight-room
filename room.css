@@ -26,7 +26,7 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .scene-control{position:absolute;z-index:2;padding:0;background:transparent;border:0;cursor:pointer;touch-action:manipulation;outline:none;-webkit-tap-highlight-color:transparent;border-radius:2px}
 /* Invisible scene hit targets must never draw rectangular hover or focus chrome.
    A single, small marker is reserved exclusively for keyboard navigation. */
-.scene-control:is(:hover,:active,:focus,:focus-visible){outline:none;box-shadow:none;background:transparent}
+.scene-control,.scene-control:is(:hover,:active,:focus,:focus-visible){outline:none!important;box-shadow:none!important;border:0!important;background:transparent!important;-webkit-tap-highlight-color:transparent}
 #virtue-reader .hardback button:focus{outline:none}
 body.keyboard-navigation :is(.scene-control,#virtue-reader .hardback button):focus-visible::after,
 body.keyboard-navigation #room:focus-visible::after{content:"";position:absolute;left:50%;bottom:5px;width:7px;height:7px;transform:translateX(-50%);border-radius:50%;background:#ffe4a8;box-shadow:0 0 5px #ffdb88,0 0 0 1px #281a12;pointer-events:none;z-index:5;forced-color-adjust:none}
@@ -108,7 +108,7 @@ body.keyboard-navigation #room:focus-visible::after{bottom:14px}
 #room.flower-lit .cabinet-flower-bloom::before{animation:flower-sunrise 1.65s ease-out both}
 #room.flower-lit .cabinet-flower-bloom::after{animation:flower-sunrise 1.3s 1.4s ease-out both}
 @keyframes flower-sunrise{from{opacity:0}to{opacity:1}}
-.cabinet-flower-dust{position:absolute;inset:0;clip-path:inset(36.9% 57.4% 50.8% 11.8%);pointer-events:none}
+.cabinet-flower-dust{position:absolute;inset:0;mask-image:radial-gradient(ellipse 18.8% 7.2% at 27.6% 42.9%,#000 78%,transparent 100%);pointer-events:none}
 .cabinet-flower-dust i{position:absolute;left:var(--x);top:var(--y);width:var(--size);aspect-ratio:1;opacity:0;border-radius:50%;background:radial-gradient(circle,#fffbe5 0 19%,#ffd88b 30%,#f0b24a5c 57%,transparent 78%);box-shadow:0 0 3px #ffe6a085;transform:translate(-50%,-50%)}
 #room.flower-dusting .cabinet-flower-dust i{animation:flower-rain var(--life) var(--delay) linear both}
 @keyframes flower-rain{0%{opacity:0;left:var(--x);top:var(--y)}13%{opacity:var(--alpha)}53%{left:var(--mx);top:var(--my)}75%{opacity:calc(var(--alpha)*.8)}100%{left:var(--ex);top:var(--ey);opacity:0;transform:translate(-50%,-50%) scale(.4)}}

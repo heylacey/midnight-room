@@ -828,10 +828,13 @@ vec3 fairyDust(vec2 uv,float time){
 }
 // Fine, rare gold dust which settles toward the wooden shelf on the
 // third lighting sequence. A few soft motes, not a fireworks display.
-vec3 sunflowerDust(vec2 uv,float age,float seed){
+vec3 sunflowerDust(vec2 uv,float age,float seed,float pixelWorld){
   vec3 color=vec3(0.);
   vec2 p=uv*CABINET_SIZE;
-  float aa=max(.00055,length(fwidth(p))*.43);
+  // Never evaluate screen-space derivatives inside a non-uniform region.
+  // Some GPUs produce an enormous derivative at its edge, turning tiny
+  // motes into a bright rectangular outline. Use bounded projection size.
+  float aa=clamp(pixelWorld*.60,.00055,.0040);
   for(int i=0;i<18;i++){
     float j=float(i)+1.+seed*57.13;
     float a=hash(vec2(j,11.4)),b=hash(vec2(j,32.8)),r=hash(vec2(j,57.2)),q=hash(vec2(j,79.7));
@@ -1039,10 +1042,12 @@ void main(){
         // is on, without any projected symbol.
         if(uMoonReady>.5){
           if(uv.x>.118 && uv.x<.878 && uv.y>.502 && uv.y<.629){
+            float feather=smoothstep(.118,.144,uv.x)*(1.-smoothstep(.852,.878,uv.x))*
+                          smoothstep(.502,.515,uv.y)*(1.-smoothstep(.617,.629,uv.y));
             vec2 d=(uv-(MOON_MIN+MOON_SIZE*vec2(.52,.47)))*CABINET_SIZE;
             float halo=exp(-dot(d,d)/.021);
-            c+=uMoonLevel*halo*vec3(.23,.105,.030);
-            c+=uMoonLevel*exp(-dot(d-vec2(.032,.125),d-vec2(.032,.125))/.012)*vec3(.10,.048,.010);
+            c+=feather*uMoonLevel*(halo*vec3(.23,.105,.030)+
+                    exp(-dot(d-vec2(.032,.125),d-vec2(.032,.125))/.012)*vec3(.10,.048,.010));
           }
           vec2 moonUV=uv;
           if(uMoonShake>.0){
@@ -1064,8 +1069,11 @@ void main(){
             c=mix(c,illuminated,moon.a);
           }
           // In front of the lamp: no wandering spark on an ordinary click.
-          if(uMoonDust>=0. && uMoonDust<5.6 && uv.x>.118 && uv.x<.878 && uv.y>.502 && uv.y<.629)
-            c+=fairyDust(uv,uMoonDust);
+          if(uMoonDust>=0. && uMoonDust<5.6){
+            float dustMask=smoothstep(.118,.145,uv.x)*(1.-smoothstep(.851,.878,uv.x))*
+                           smoothstep(.502,.513,uv.y)*(1.-smoothstep(.619,.629,uv.y));
+            if(dustMask>0.)c+=fairyDust(uv,uMoonDust)*dustMask;
+          }
         }
         // Mommy's little sun: each material catches a different part of
         // the light. The core wakes first, then petals, gilding, glass and daisy.
@@ -1082,13 +1090,15 @@ void main(){
           // Local illumination is restricted to the real wood compartment
           // plus a thin reflection along the shelf's front edge.
           if(uv.x>.119 && uv.x<.875 && uv.y>.368 && uv.y<.502){
+            float feather=smoothstep(.119,.147,uv.x)*(1.-smoothstep(.847,.875,uv.x))*
+                          smoothstep(.368,.381,uv.y)*(1.-smoothstep(.496,.502,uv.y));
             vec2 d=(uv-(FLOWER_MIN+FLOWER_SIZE*vec2(.5,.37)))*CABINET_SIZE;
             float glow=exp(-pow(d.x/.154,2.)-pow(d.y/.137,2.));
             float amber=exp(-pow(d.x/.237,2.)-pow(d.y/.215,2.));
             float shelfGold=exp(-pow((uv.x-.276)/.163,2.)-pow((uv.y-.491)/.0048,2.));
-            c+=heart*glow*vec3(.27,.128,.027);
-            c+=glassWake*amber*vec3(.080,.036,.007);
-            c+=glassWake*shelfGold*vec3(.135,.071,.018);
+            c+=feather*(heart*glow*vec3(.27,.128,.027)+
+                        glassWake*amber*vec3(.080,.036,.007)+
+                        glassWake*shelfGold*vec3(.135,.071,.018));
           }
           vec2 fuv=(uv-FLOWER_MIN)/FLOWER_SIZE;
           if(all(greaterThanEqual(fuv,vec2(0.))) && all(lessThanEqual(fuv,vec2(1.)))){
@@ -1131,8 +1141,16 @@ void main(){
           }
           // A brief, weightless rain survives outside the narrow silhouette,
           // but never crosses the compartment's wooden shelf or the horse.
-          if(uFlowerDust>=0.&&uv.x>.118&&uv.x<.426&&uv.y>.369&&uv.y<.492)
-            c+=sunflowerDust(uv,uFlowerDust,uFlowerSeed)*warm;
+          if(uFlowerDust>=0.){
+            // An elliptical, smoothly transparent envelope, instead of a
+            // hard rectangular particle area. Projection-derived antialiasing
+            // remains finite even on browsers with divergent shader lanes.
+            float dustMask=1.-smoothstep(.78,1.,length((uv-vec2(.276,.429))/vec2(.188,.072)));
+            if(dustMask>0.){
+              float pixelWorld=2.*cabinetT*tanY/(uResolution.y*max(.25,abs(rd.z)));
+              c+=sunflowerDust(uv,uFlowerDust,uFlowerSeed,pixelWorld)*warm*dustMask;
+            }
+          }
         }
         if(uHorseReady>.5){
           vec2 huv=(uv-HORSE_MIN)/HORSE_SIZE;
