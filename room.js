@@ -10,12 +10,28 @@ const lampButton=document.getElementById('lamp-action');
 const tvButton=document.getElementById('tv-action');
 const broadcast=window.LaceyBroadcast;
 const cabinetButton=document.getElementById('cabinet-action');
+const moonButton=document.getElementById('moon-action');
 const cabinetReturn=document.getElementById('cabinet-return');
 const bookReader=document.getElementById('virtue-reader');
 const bookTitles=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
 const bookColors=['#8a2021','#ad7916','#06535b','#4a5b2c','#a05d57','#a44b1e','#243651','#655064','#09565c'];
 const spineEdges=[0,.117,.229,.341,.450,.557,.665,.775,.888,1];
 const shelf={x:.236,y:.2455,w:.528,h:.1155};
+// UVs measured against the original cabinet artwork. The lamp's opaque foot
+// meets the bottom open shelf, retaining the native 1199:1312 aspect ratio.
+const moonRect={x:.151,y:.510,w:.2495,h:.1195};
+const cabinetView={centerV:.376,span:.555};
+let moonWanted=false,moonStarted=-1,onMoonChange=()=>{},moonLoaded=false;
+function toggleMoon(){
+  if(tvFocused||artFocused||bookReader.open)return;
+  moonWanted=!moonWanted;
+  moonStarted=moonWanted?performance.now():-1;
+  moonButton.setAttribute('aria-pressed',String(moonWanted));
+  moonButton.setAttribute('aria-label',moonWanted?'Turn moon lamp off':'Turn moon lamp on');
+  room.classList.toggle('moon-lit',moonWanted);
+  onMoonChange();
+}
+moonButton.addEventListener('click',toggleMoon);
 let cabinetFocused=false,onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
 let onBookOpen=()=>{},onBookSelectionChanged=()=>{},removedSpine=null;
 const shelfLeft=document.querySelector('.cabinet-books'),shelfRight=document.querySelector('.cabinet-books-right');
@@ -59,8 +75,8 @@ function resizeFallbackBooks(){
   const w=c.offsetWidth,h=c.offsetHeight;if(!w||!h)return;
   let left=r.width*.83-w/2,top=r.height*.83-h,scale=1;
   if(cabinetFocused){
-    scale=Math.min(r.width*.83/w,r.height*.88/(h*.51));
-    const tx=r.width*.5-(left+w/2)*scale,ty=r.height*.48-(top+h*.30)*scale;
+    scale=Math.min(r.width*.83/w,r.height*.88/(h*cabinetView.span));
+    const tx=r.width*.5-(left+w/2)*scale,ty=r.height*.48-(top+h*cabinetView.centerV)*scale;
     fallback.style.setProperty('--cabinet-scale',scale);
     fallback.style.setProperty('--cabinet-x',tx+'px');fallback.style.setProperty('--cabinet-y',ty+'px');
     left=left*scale+tx;top=top*scale+ty;
@@ -69,6 +85,7 @@ function resizeFallbackBooks(){
     b.hidden=tvFocused||artFocused;b.style.clipPath='none';Object.assign(b.style,{left:x+'px',top:y+'px',width:bw+'px',height:bh+'px',transform:'none'});
   };
   place(cabinetButton,left,top,w*scale,h*scale);
+  place(moonButton,left+moonRect.x*w*scale,top+moonRect.y*h*scale,moonRect.w*w*scale,moonRect.h*h*scale);
   bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
 }
 
@@ -169,6 +186,10 @@ uniform float uLampReady;
 uniform float uLampLevel;
 uniform sampler2D uCabinet;
 uniform float uCabinetReady;
+uniform sampler2D uMoon;
+uniform float uMoonReady;
+uniform float uMoonLevel;
+uniform float uMoonPulse;
 uniform sampler2D uBooks;
 uniform float uBooksReady;
 uniform vec2 uMissingSpine;
@@ -191,6 +212,8 @@ const vec2 LAMP_SIZE=vec2(.625,2.06);
 // Its transparent front artwork is anchored parallel to the rear wall.
 const vec3 CABINET_BASE=vec3(2.60,.002,-3.76);
 const vec2 CABINET_SIZE=vec2(1.203,2.75);
+const vec2 MOON_MIN=vec2(.151,.510);
+const vec2 MOON_SIZE=vec2(.2495,.1195);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -270,6 +293,32 @@ vec3 fairyLights(vec3 wallColor, vec2 wall, float wallWidth){
 float rectDistance(vec2 p,vec2 halfSize){
   vec2 q=abs(p)-halfSize;
   return length(max(q,0.))+min(max(q.x,q.y),0.);
+}
+// A tiny constellation traced in reflected light, not an overlay on the screen.
+float lightSegment(vec2 p,vec2 a,vec2 b){
+  vec2 v=b-a;
+  float d=length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));
+  return exp(-pow(d/.0019,2.));
+}
+float moonStar(vec2 p,vec2 at,float size){
+  vec2 d=abs(p-at);
+  return .24*exp(-dot(d,d)/(size*size*4.))+
+         .75*exp(-dot(d,d)/(size*size))+
+         .30*exp(-d.x/(size*.32)-d.y/(size*2.2))+
+         .30*exp(-d.y/(size*.32)-d.x/(size*2.2));
+}
+float crossConstellation(vec2 p,float phase){
+  vec2 top=vec2(0.,.087),mid=vec2(0.,.036),bottom=vec2(0.,-.085);
+  vec2 left=vec2(-.054,.036),right=vec2(.054,.036);
+  float reveal=smoothstep(1.15,1.85,phase);
+  float fade=1.-smoothstep(4.1,6.4,phase);
+  float central=moonStar(p,mid,.0058);
+  float stars=moonStar(p,top,.0047)+moonStar(p,bottom,.0047)+
+              moonStar(p,left,.0042)+moonStar(p,right,.0042);
+  float lines=lightSegment(p,top,mid)+lightSegment(p,mid,bottom)+
+              lightSegment(p,left,mid)+lightSegment(p,mid,right);
+  float trace=smoothstep(1.7,2.8,phase);
+  return fade*reveal*(central+stars*trace+.36*lines*trace);
 }
 void main(){
   vec2 screen=(gl_FragCoord.xy/uResolution)*2.-1.;
@@ -443,6 +492,39 @@ void main(){
           all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
         vec4 cabinet=texture(uCabinet,uv);
         c=mix(c,cabinet.rgb*vec3(.98,.95,.91),cabinet.a);
+        // The lower open compartment receives warm light only when the moon
+        // is on. Its back panel catches the little cross-shaped constellation.
+        if(uMoonReady>.5){
+          if(uv.x>.118 && uv.x<.878 && uv.y>.502 && uv.y<.629){
+            vec2 d=(uv-(MOON_MIN+MOON_SIZE*vec2(.52,.47)))*CABINET_SIZE;
+            float halo=exp(-dot(d,d)/.021);
+            c+=uMoonLevel*halo*vec3(.23,.105,.030);
+            c+=uMoonLevel*exp(-dot(d-vec2(.032,.125),d-vec2(.032,.125))/.012)*vec3(.10,.048,.010);
+            if(uMoonPulse>=0. && uMoonPulse<6.5){
+              vec2 point=(uv-vec2(.622,.560))*CABINET_SIZE*vec2(1.,-1.);
+              float reflected=crossConstellation(point,uMoonPulse);
+              c+=vec3(.99,.74,.35)*reflected*uMoonLevel;
+            }
+          }
+          vec2 muv=(uv-MOON_MIN)/MOON_SIZE;
+          if(all(greaterThanEqual(muv,vec2(0.))) && all(lessThanEqual(muv,vec2(1.)))){
+            vec4 moon=texture(uMoon,muv);
+            float globe=1.-smoothstep(.95,1.06,length((muv-vec2(.520,.430))/vec2(.345,.310)));
+            float lum=dot(moon.rgb,vec3(.299,.587,.114));
+            vec3 asleep=mix(moon.rgb*.76,mix(vec3(lum)*vec3(.39,.43,.50),moon.rgb*.39,.24),globe);
+            vec3 awake=moon.rgb*vec3(1.02,1.,.96);
+            vec3 illuminated=mix(asleep,awake,uMoonLevel);
+            if(uMoonPulse>=0. && uMoonPulse<1.65){
+              // A mote starts at the pendant star, travels into the globe,
+              // and dissolves into its reflected light.
+              float flow=smoothstep(.10,1.28,uMoonPulse);
+              vec2 mote=mix(vec2(.409,.099),vec2(.520,.430),flow);
+              float sparkle=moonStar((muv-mote)*vec2(1.,1.095),vec2(0.),.018);
+              illuminated+=vec3(.9,.66,.30)*sparkle*(1.-smoothstep(1.15,1.65,uMoonPulse));
+            }
+            c=mix(c,illuminated,moon.a);
+          }
+        }
         // The book row is exactly registered to the second shelf in cabinet UVs.
         vec2 buv=(uv-vec2(.236,.2455))/vec2(.528,.1155);
         if(uBooksReady>.5 && all(greaterThanEqual(buv,vec2(0.))) && all(lessThanEqual(buv,vec2(1.)))){
@@ -560,16 +642,18 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=null,dirty=true,lampLevel=lampWanted?1:0;
 onLampChange=()=>{if(reduced.matches)lampLevel=lampWanted?1:0;schedule();};
+let moonLevel=moonWanted?1:0;
+onMoonChange=()=>{if(reduced.matches)moonLevel=moonWanted?1:0;schedule();};
 // Project the world-space hit regions through exactly the same camera as
 // the renderer. Transparent, accessible buttons track their objects.
 const homeCamera=[0,1.57,1.25],artCenter=[-2.60,1.9175,-4.115],tvCenter=[0,1.9175,-4.065];
 let camera=homeCamera.slice(),flight=null;
 const cabinetBase=[2.60,.002,-3.76],cabinetWidth=1.203,cabinetHeight=2.75;
-const cabinetCenter=[cabinetBase[0],cabinetBase[1]+cabinetHeight*.70,cabinetBase[2]];
+const cabinetCenter=[cabinetBase[0],cabinetBase[1]+cabinetHeight*(1-cabinetView.centerV),cabinetBase[2]];
 let cabinetLoaded=false,booksLoaded=false;
 function closeCabinet(){
   const r=room.getBoundingClientRect(),aspect=Math.max(.1,r.width/Math.max(1,r.height)),ty=clamp(.79/aspect,.36,.64);
-  const distance=Math.max(cabinetHeight*.51/(2*ty*.86),cabinetWidth/(2*ty*aspect*.83),1.25);
+  const distance=Math.max(cabinetHeight*cabinetView.span/(2*ty*.86),cabinetWidth/(2*ty*aspect*.83),1.25);
   return [cabinetCenter[0],cabinetCenter[1],Math.min(3.75,cabinetCenter[2]+distance)];
 }
 function aimAtCabinet(pos){
@@ -648,7 +732,7 @@ function placeControl(button,points,r,ready){
   button.hidden=false;
   Object.assign(button.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
   // Exact quadrilateral hit polygons prevent neighboring spines from overlapping at oblique angles.
-  if(button.classList.contains('virtue-spine')){
+  if(button.classList.contains('virtue-spine')||button===moonButton){
     const polygon=[ps[0],ps[1],ps[3],ps[2]].map(([x,y])=>`${x-left}px ${y-top}px`).join(',');
     button.style.clipPath='polygon('+polygon+')';
   }
@@ -671,9 +755,10 @@ function updateControls(){
   const corners=(u0,v0,u1,v1)=>[cabinetPoint(u0,v0),cabinetPoint(u1,v0),cabinetPoint(u0,v1),cabinetPoint(u1,v1)];
   const shelfReady=cabinetLoaded&&!artFocused&&!tvFocused&&!flight;
   placeControl(cabinetButton,corners(0,0,1,1),r,shelfReady);
+  placeControl(moonButton,corners(moonRect.x,moonRect.y,moonRect.x+moonRect.w,moonRect.y+moonRect.h),r,shelfReady&&moonLoaded);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,tvButton,cabinetButton,...bookButtons]){
+for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -687,6 +772,9 @@ function size(){
 }
 function draw(){
   size();gl.uniform2f(uMissingSpine,removedSpine===null?-2:spineEdges[removedSpine],removedSpine===null?-1:spineEdges[removedSpine+1]);gl.uniform2f(uRes,canvas.width,canvas.height);gl.uniform2f(uLook,yaw,pitch);gl.uniform3fv(uCamera,camera);gl.uniform1f(uLampLevel,lampLevel);
+  gl.uniform1f(uMoonLevel,moonLevel);
+  const elapsed=moonStarted<0?-1:(performance.now()-moonStarted)/1000;
+  gl.uniform1f(uMoonPulse,elapsed<0||elapsed>=6.5?-1:(reduced.matches?3.0:elapsed));
   gl.uniform1f(uTvOn,tvWanted?1:0);
   if(tvWanted&&uploadedBroadcast!==broadcast.revision){
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,tvTexture);
@@ -731,7 +819,12 @@ function frame(time){
   lampLevel+=(lightTarget-lampLevel)*(reduced.matches?1:1-Math.exp(-dt*14));
   const lightMoving=Math.abs(lightTarget-lampLevel)>.001;
   if(!lightMoving)lampLevel=lightTarget;
-  const moving=cameraMoving||lightMoving;
+  const moonTarget=moonWanted?1:0;
+  moonLevel+=(moonTarget-moonLevel)*(reduced.matches?1:1-Math.exp(-dt*4.5));
+  const moonMoving=Math.abs(moonTarget-moonLevel)>.001;
+  if(!moonMoving)moonLevel=moonTarget;
+  const reflecting=moonStarted>=0&&time-moonStarted<6500;
+  const moving=cameraMoving||lightMoving||moonMoving||reflecting;
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
@@ -775,7 +868,7 @@ image.onload=()=>{
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   gl.generateMipmap(gl.TEXTURE_2D);
-  loaded=true;lampLevel=lampWanted?1:0;draw();room.classList.add('ready');if(tvFocused)startTVFlight();
+  loaded=true;lampLevel=lampWanted?1:0;moonLevel=moonWanted?1:0;draw();room.classList.add('ready');if(tvFocused)startTVFlight();else if(moonStarted>=0)schedule();
 };
 image.onerror=()=>console.error('Midnight Room: wallpaper unavailable');
 image.src='royal-damask.webp';
@@ -826,5 +919,25 @@ booksImage.onload=()=>{
 };
 booksImage.onerror=()=>console.error('Midnight Room: virtue books unavailable');
 booksImage.src='virtue-books.webp';
+// Local original lamp image, on its own texture unit; all other decor unchanged.
+const moonTexture=gl.createTexture(),uMoonReady=gl.getUniformLocation(program,'uMoonReady'),
+      uMoonLevel=gl.getUniformLocation(program,'uMoonLevel'),uMoonPulse=gl.getUniformLocation(program,'uMoonPulse');
+gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,moonTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.uniform1i(gl.getUniformLocation(program,'uMoon'),7);
+gl.uniform1f(uMoonReady,0);gl.uniform1f(uMoonLevel,0);gl.uniform1f(uMoonPulse,-1);
+const moonImage=new Image();
+moonImage.onload=()=>{
+  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,moonTexture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,moonImage);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(uMoonReady,1.);moonLoaded=true;
+  if(loaded)draw();
+};
+moonImage.onerror=()=>console.error('Midnight Room: moon lamp unavailable');
+moonImage.src='moon-lamp.webp';
 })();
-
