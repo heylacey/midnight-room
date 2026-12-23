@@ -244,6 +244,93 @@ function toggleLamp(){
   onLampChange();
 }
 lampButton.addEventListener('click',toggleLamp);
+// One stationary heirloom frame, with separately changing photographic content.
+const memoryFrame=document.getElementById('shelf-memory-frame');
+const memoryCtx=memoryFrame.getContext('2d',{alpha:true});
+const memorySources=['memory-01.webp','memory-02.webp','memory-03.webp','memory-04.webp','memory-05.webp'];
+const MEMORY_HOLD_MS=4000,MEMORY_GLITCH_MS=280;
+let memoryRevision=0,onMemoryChange=()=>{};
+function startMemoryFrame(){
+  if(!memoryCtx)return;
+  const W=memoryFrame.width,H=memoryFrame.height;
+  const makeCanvas=()=>Object.assign(document.createElement('canvas'),{width:W,height:H});
+  const scratch=makeCanvas(),paint=scratch.getContext('2d',{alpha:true});
+  const mask=makeCanvas(),maskCtx=mask.getContext('2d',{alpha:true,willReadFrequently:true});
+  const photos=memorySources.map(src=>new Promise(resolve=>{
+    const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=src;
+  }));
+  Promise.all(photos).then(loadedPhotos=>{
+    const images=loadedPhotos.filter(Boolean);if(!images.length)return;
+    const frameImage=images[0];
+    // The supplied frames share the same registration. Isolate the monochrome
+    // photographic opening by flood-filling neutral pixels from its center.
+    // The golden border, daisies and feet remain the literal first frame.
+    maskCtx.drawImage(frameImage,0,0,W,H);
+    const original=maskCtx.getImageData(0,0,W,H);
+    const result=maskCtx.createImageData(W,H),pixels=original.data,alpha=result.data;
+    const seen=new Uint8Array(W*H),queue=new Int32Array(W*H);
+    let head=0,tail=0;
+    const eligible=i=>{
+      const x=i%W,y=Math.floor(i/W),j=i*4;
+      if(x<W*.128||x>W*.868||y<H*.092||y>H*.868||pixels[j+3]<200)return false;
+      return Math.max(pixels[j],pixels[j+1],pixels[j+2])-Math.min(pixels[j],pixels[j+1],pixels[j+2])<=25;
+    };
+    const add=i=>{if(i<0||i>=W*H||seen[i]||!eligible(i))return;seen[i]=1;queue[tail++]=i;};
+    add(Math.floor(H*.46)*W+Math.floor(W*.50));
+    while(head<tail){
+      const i=queue[head++],x=i%W;
+      const j=i*4;alpha[j]=alpha[j+1]=alpha[j+2]=255;alpha[j+3]=255;
+      if(x>0)add(i-1);if(x<W-1)add(i+1);add(i-W);add(i+W);
+    }
+    maskCtx.clearRect(0,0,W,H);maskCtx.putImageData(result,0,0);
+    // Composite the registered photos behind the fixed ornamental frame.
+    // The brief analog tracking tear is clipped to the photo, not the gold.
+    function render(index,next=index,progress=-1){
+      memoryCtx.clearRect(0,0,W,H);
+      memoryCtx.drawImage(frameImage,0,0,W,H);
+      paint.clearRect(0,0,W,H);
+      const transition=progress>=0&&progress<1;
+      const selected=transition&&progress>=.5?next:index;
+      paint.drawImage(images[selected],0,0,W,H);
+      if(transition){
+        const strength=Math.sin(progress*Math.PI);
+        for(let i=0;i<6;i++){
+          const k=Math.floor(progress*5),seed=(i*73+k*41)%100;
+          const y=Math.floor(H*(.13+((i*.137+seed*.006)% .69)));
+          const h=Math.max(2,Math.floor(H*(.007+(seed%7)*.005)));
+          const dx=Math.round(W*.028*strength*(i%2?1:-1));
+          paint.save();paint.beginPath();paint.rect(W*.13,y,W*.74,h);paint.clip();
+          paint.drawImage(images[(i+k)%3===0?index:next],dx,0,W,H);
+          paint.restore();
+          // A muted tracking line instead of a bright full-frame flash.
+          paint.fillStyle='rgba(22,25,29,'+(strength*.17)+')';
+          paint.fillRect(W*.13,y,W*.74,Math.max(1,H*.0016));
+        }
+      }
+      paint.globalCompositeOperation='destination-in';paint.drawImage(mask,0,0);
+      paint.globalCompositeOperation='source-over';
+      memoryCtx.drawImage(scratch,0,0);
+      memoryRevision++;onMemoryChange();
+    }
+    let index=0;
+    render(0);
+    if(images.length<2)return;
+    function hold(){setTimeout(advance,MEMORY_HOLD_MS);}
+    function advance(){
+      const next=(index+1)%images.length;
+      if(reduced.matches){index=next;render(index);hold();return;}
+      const start=performance.now();
+      function glitch(now){
+        const progress=(now-start)/MEMORY_GLITCH_MS;
+        if(progress>=1){index=next;render(index);hold();return;}
+        render(index,next,Math.max(0,progress));requestAnimationFrame(glitch);
+      }
+      requestAnimationFrame(glitch);
+    }
+    hold();
+  });
+}
+startMemoryFrame();
 const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' });
 if (!gl) return;
 const vs = `#version 300 es
@@ -277,6 +364,8 @@ uniform sampler2D uRabbit;
 uniform float uRabbitReady;
 uniform float uRabbitHop;
 uniform float uRabbitAge;
+uniform sampler2D uMemoryFrame;
+uniform float uMemoryFrameReady;
 uniform sampler2D uBooks;
 uniform float uBooksReady;
 uniform vec2 uMissingSpine;
@@ -305,6 +394,9 @@ const vec2 FLOWER_MIN=vec2(.194,.382);
 const vec2 FLOWER_SIZE=vec2(.164,.108);
 const vec2 RABBIT_MIN=vec2(.447,.540);
 const vec2 RABBIT_SIZE=vec2(.134,.088);
+// Right side of the bottom open shelf; both feet share the ornaments' baseline.
+const vec2 MEMORY_MIN=vec2(.660,.526);
+const vec2 MEMORY_SIZE=vec2(.177,.103);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -666,6 +758,17 @@ void main(){
             c=mix(c,porcelain,rabbit.a);
           }
         }
+        if(uMemoryFrameReady>.5){
+          vec2 memUV=(uv-MEMORY_MIN)/MEMORY_SIZE;
+          // The contact shadow and the ornate frame stay perfectly stationary.
+          vec2 foot=(uv-(MEMORY_MIN+MEMORY_SIZE*vec2(.5,.977)))*CABINET_SIZE;
+          float shade=exp(-pow(foot.x/.096,2.)-pow(foot.y/.009,2.));
+          c*=1.-.27*shade;
+          if(all(greaterThanEqual(memUV,vec2(0.))) && all(lessThanEqual(memUV,vec2(1.)))){
+            vec4 memory=texture(uMemoryFrame,memUV);
+            c=mix(c,memory.rgb*vec3(.94,.91,.87),memory.a);
+          }
+        }
         // The book row is exactly registered to the second shelf in cabinet UVs.
         vec2 buv=(uv-vec2(.236,.2455))/vec2(.528,.1155);
         if(uBooksReady>.5 && all(greaterThanEqual(buv,vec2(0.))) && all(lessThanEqual(buv,vec2(1.)))){
@@ -927,6 +1030,11 @@ function draw(){
   gl.uniform1f(uFlowerAge,reduced.matches?(flowerWanted?3:-1):Math.min(flowerAge,3));
   gl.uniform1f(uRabbitHop,reduced.matches?0:rabbitLift(rabbitAge));
   gl.uniform1f(uRabbitAge,rabbitAge>=0&&rabbitAge<.85?rabbitAge:-1);
+  if(memoryRevision>0 && uploadedMemoryRevision!==memoryRevision){
+    gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,memoryTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,memoryFrame);
+    gl.uniform1f(uMemoryFrameReady,1);uploadedMemoryRevision=memoryRevision;
+  }
   gl.uniform1f(uTvOn,tvWanted?1:0);
   if(tvWanted&&uploadedBroadcast!==broadcast.revision){
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,tvTexture);
@@ -1123,4 +1231,16 @@ function loadShelfOrnament(unit,name,src,onReady){
 }
 loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});
 loadShelfOrnament(9,'uRabbit','shelf-rabbit.webp',()=>{rabbitLoaded=true;});
+// Re-upload only when the picture changes, rather than continuously rendering
+// the entire room during each four-second still.
+const memoryTexture=gl.createTexture(),uMemoryFrameReady=gl.getUniformLocation(program,'uMemoryFrameReady');
+let uploadedMemoryRevision=-1;
+gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,memoryTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.uniform1i(gl.getUniformLocation(program,'uMemoryFrame'),10);gl.uniform1f(uMemoryFrameReady,0);
+onMemoryChange=()=>schedule();
 })();
