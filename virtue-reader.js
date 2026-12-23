@@ -36,6 +36,10 @@ const leafClosed=()=>`translateZ(${depth/2-board-1}px) rotateY(0deg)`;
 const leafOpen=()=>`translateZ(${depth/2-board-1}px) rotateY(-180deg)`;
 function setStage(value){
   stage=value;dialog.dataset.stage=value;
+  // Keep the hardcover out of sight throughout reading and page turns.
+  // Restore it only when the book is actually being closed.
+  if(value==='title'||value==='story'||value==='turning')dialog.dataset.pagesOnly='true';
+  else if(value!=='returning')dialog.dataset.pagesOnly='false';
   const steady=['cover','title','story'].includes(value);
   front.tabIndex=value==='cover'?0:-1;
   titlePage.tabIndex=value==='title'?0:-1;
@@ -171,6 +175,7 @@ async function returnBook(){
   const was=stage;setStage('returning');markFace();
   if(was==='story')await motion(leaf,[leafOpen(),leafClosed()],400);
   if(was==='title'||was==='story'){
+    dialog.dataset.pagesOnly='false';
     await Promise.all([
       motion(cover,[hingeOpen(),`translateZ(${depth/2-board-1}px) rotateY(-92deg)`,hingeClosed()],650),
       motion(carrier,[spreadPosition(),coverPosition()],650),

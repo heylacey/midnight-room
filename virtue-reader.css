@@ -145,18 +145,14 @@
   transform:translateZ(calc(var(--d)*.5 - var(--board) - 3.5px));
   opacity:0;pointer-events:none;
 }
-.open-board{
-  position:absolute;top:0;bottom:0;width:50%;
-  background-color:var(--cloth);
-  background-image:linear-gradient(90deg,#21110b77,#ebd1a822 2%,transparent 6%,#38211622 95%,#22130a66), url(booklet-paper-cream.webp);
-  background-blend-mode:normal,multiply;background-size:auto,cover;
-  box-shadow:inset 1px 1px 2px #d2a26155,inset -1px -2px 4px #2a180daf,0 4px 6px #0f0b08b0;
+/* Suppress the closed-book geometry while reading. The only visible
+   outline is the irregular alpha silhouette of the aged paper block. */
+#virtue-reader[data-pages-only="true"] :is(.binding-back,.binding-spine,.page-edge,.cover-hinge,.book-shadow){
+  visibility:hidden;
 }
-.open-board-left{left:0;border-radius:1.9% 1.0% 1.1% 2.1% / 1.1% .9% 1.2% 1.6%}
-.open-board-right{right:0;border-radius:1.1% 2.0% 2.3% 1.0% / .9% 1.2% 1.4% 1.1%}
 .open-paper-block{
   position:absolute;left:1.05%;top:.7%;width:97.9%;height:98%;
-  object-fit:fill;pointer-events:none;filter:drop-shadow(0 1px 1px #3f261966);
+  object-fit:fill;pointer-events:none;filter:drop-shadow(0 4px 6px #100c09a6);
 }
 /* When the spread is settled, the actual paper material is visible. Only the
    print sits on top of it. A single textured leaf becomes solid mid-turn. */
