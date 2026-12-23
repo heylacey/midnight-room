@@ -68,22 +68,8 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 #room.moon-lit .cabinet-moon{filter:brightness(1.02) saturate(.98)}
 .cabinet-moon-halo{position:absolute;left:11.8%;top:50.2%;width:76%;height:12.7%;background:radial-gradient(ellipse at 22% 60%,#ffb54c55,transparent 42%);opacity:0;transition:opacity .7s ease-out;pointer-events:none}
 #room.moon-lit .cabinet-moon-halo{opacity:1}
-.cabinet-moon-reflection{position:absolute;left:62.2%;top:56%;width:9%;height:6.3%;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
-#room.moon-lit .cabinet-moon-reflection{animation:moon-reflection 6.5s both}
-.cabinet-moon-reflection::before,.cabinet-moon-reflection::after{content:"";position:absolute;background:#e6b86b9c;box-shadow:0 0 3px #ffcc6a8c}
-.cabinet-moon-reflection::before{top:0;bottom:0;left:50%;width:1px;transform:translateX(-50%)}
-.cabinet-moon-reflection::after{top:29%;left:0;right:0;height:1px}
-.cabinet-moon-reflection i{position:absolute;width:13%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff7db 0 20%,#ffd885 38%,#ffd88500 72%);box-shadow:0 0 4px #f5c16b99}
-.cabinet-moon-reflection i:nth-child(1){left:50%;top:0}
-.cabinet-moon-reflection i:nth-child(2){left:0;top:29%}
-.cabinet-moon-reflection i:nth-child(3){left:50%;top:29%}
-.cabinet-moon-reflection i:nth-child(4){left:100%;top:29%}
-.cabinet-moon-reflection i:nth-child(5){left:50%;top:100%}
-@keyframes moon-reflection{0%,18%{opacity:0}42%,63%{opacity:.94}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){
   .cabinet-moon,.cabinet-moon-halo{transition:none}
-  #room.moon-lit .cabinet-moon-reflection{animation:moon-reflection-still 6.5s both}
-  @keyframes moon-reflection-still{0%,99%{opacity:.94}100%{opacity:0}}
 }
 
 /* A hidden three-tap interaction, with the foot kept on the shelf. */
@@ -96,6 +82,6 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 @keyframes moon-fairy-dust{0%{opacity:0;left:var(--sx);top:var(--sy)}16%{opacity:1}38%{left:var(--mx);top:var(--my);opacity:.9}66%{opacity:.6}100%{left:var(--ex);top:var(--ey);opacity:0;transform:translate(-50%,-50%) scale(.35)}}
 @media(prefers-reduced-motion:reduce){
   #room.moon-dusting .cabinet-moon{animation:none}
-  #room.moon-dusting .cabinet-moon-dust i{left:var(--mx);top:var(--my);animation:moon-dust-still 3.6s both}
+  #room.moon-dusting .cabinet-moon-dust i{left:var(--mx);top:var(--my);animation:moon-dust-still 5.6s both}
   @keyframes moon-dust-still{0%,92%{opacity:.85}100%{opacity:0}}
 }
