@@ -62,3 +62,5 @@ The supplied transparent `shelf-sunflower.webp` stands directly above the moon, 
 ### The changing family portrait
 
 A single stationary antique gold daisy frame occupies the right side of the lowest open shelf. The supplied five images (`memory-01.webp` through `memory-05.webp`) are used in the original attachment order, holding each photo for four full seconds. A brief 280ms, muted, horizontal analog tracking glitch reveals the next, from baby through teenager and back to baby indefinitely. The photographic opening is masked from the first image, preserving the exact original frame, daisies and feet during every transition. The same canvas is used in the CSS fallback and as a world-anchored WebGL texture. The room only redraws when a portrait or glitch changes; reduced motion disables the glitch but keeps the slideshow.
+
+The original transparent `shelf-horse.webp` porcelain dun horse is on the right of the sunflower, with its realistic mane and tail, native 3:2 proportions, subtle shelf contact shadow, and a little warm reflected light from the sunflower when illuminated. It is a stationary ornament, leaving the existing shelf interactions unchanged.

@@ -366,6 +366,8 @@ uniform float uRabbitHop;
 uniform float uRabbitAge;
 uniform sampler2D uMemoryFrame;
 uniform float uMemoryFrameReady;
+uniform sampler2D uHorse;
+uniform float uHorseReady;
 uniform sampler2D uBooks;
 uniform float uBooksReady;
 uniform vec2 uMissingSpine;
@@ -397,6 +399,9 @@ const vec2 RABBIT_SIZE=vec2(.134,.088);
 // Right side of the bottom open shelf; both feet share the ornaments' baseline.
 const vec2 MEMORY_MIN=vec2(.660,.526);
 const vec2 MEMORY_SIZE=vec2(.177,.103);
+// Native 3:2 porcelain horse on the same shelf as the glass sunflower.
+const vec2 HORSE_MIN=vec2(.408,.385);
+const vec2 HORSE_SIZE=vec2(.360,.105);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -741,6 +746,20 @@ void main(){
             float daisyWake=smoothstep(.95,2.2,max(0.,uFlowerAge))*warm;
             lit+=vec3(.18,.09,.018)*(core*warm+wave*.55*glass+daisy*daisyWake*.48);
             c=mix(c,lit,flower.a);
+          }
+        }
+        if(uHorseReady>.5){
+          vec2 huv=(uv-HORSE_MIN)/HORSE_SIZE;
+          // A little contact shadow directly under the three grounded hooves.
+          vec2 foot=(uv-(HORSE_MIN+HORSE_SIZE*vec2(.52,.975)))*CABINET_SIZE;
+          float shadow=exp(-pow(foot.x/.150,2.)-pow(foot.y/.012,2.));
+          c*=1.-.25*shadow;
+          if(all(greaterThanEqual(huv,vec2(0.))) && all(lessThanEqual(huv,vec2(1.)))){
+            vec4 horse=texture(uHorse,huv);
+            vec3 porcelain=horse.rgb*vec3(.94,.90,.85);
+            // Reflect a whisper of warm light from the neighboring sunflower.
+            porcelain+=horse.rgb*uFlowerLevel*vec3(.07,.033,.006)*(1.-huv.x);
+            c=mix(c,porcelain,horse.a);
           }
         }
         if(uRabbitReady>.5){
@@ -1231,6 +1250,7 @@ function loadShelfOrnament(unit,name,src,onReady){
 }
 loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});
 loadShelfOrnament(9,'uRabbit','shelf-rabbit.webp',()=>{rabbitLoaded=true;});
+loadShelfOrnament(11,'uHorse','shelf-horse.webp',()=>{});
 // Re-upload only when the picture changes, rather than continuously rendering
 // the entire room during each four-second still.
 const memoryTexture=gl.createTexture(),uMemoryFrameReady=gl.getUniformLocation(program,'uMemoryFrameReady');
