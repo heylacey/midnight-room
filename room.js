@@ -13,6 +13,7 @@ const cabinetButton=document.getElementById('cabinet-action');
 const moonButton=document.getElementById('moon-action');
 const flowerButton=document.getElementById('flower-action');
 const rabbitButton=document.getElementById('rabbit-action');
+const horseButton=document.getElementById('horse-action');
 const cabinetReturn=document.getElementById('cabinet-return');
 const bookReader=document.getElementById('virtue-reader');
 const bookTitles=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
@@ -25,6 +26,8 @@ const moonRect={x:.151,y:.510,w:.2495,h:.1195};
 // Keep the native 2:3 art proportions and align the bases to their shelves.
 const flowerRect={x:.194,y:.382,w:.164,h:.108};
 const rabbitRect={x:.447,y:.540,w:.134,h:.088};
+// All four poses share the same native-size canvas and floor line.
+const horseRect={x:.44,y:.361,w:.316,h:.134};
 const cabinetView={centerV:.376,span:.555};
 let moonWanted=false,moonDustStarted=-1,onMoonChange=()=>{},moonLoaded=false;
 // Three taps within one and a half seconds unlock a tiny, repeatable secret.
@@ -110,6 +113,36 @@ function rabbitLift(age){
 flowerButton.addEventListener('click',toggleFlower);
 rabbitButton.addEventListener('click',hopRabbit);
 let onBookOpen=()=>{},onBookSelectionChanged=()=>{},removedSpine=null;
+let horseFramesReady=false,horsePose=0,horseRearing=false,horseTimer=0;
+let onHorseChange=()=>{},horseRevision=0,horseImages=[];
+const horseSprite=document.getElementById('shelf-horse-sprite');
+const horseCtx=horseSprite.getContext('2d',{alpha:true});
+// The supplied images are already on equal transparent canvases; these small
+// horizontal registration corrections share a hind-hoof pivot between poses.
+const horseOffsets=[0,5,2,-11];
+function setHorsePose(pose){
+  if(!horseCtx||!horseImages[pose])return;
+  horsePose=pose;
+  horseCtx.clearRect(0,0,horseSprite.width,horseSprite.height);
+  horseCtx.drawImage(horseImages[pose],horseOffsets[pose],0,horseSprite.width,horseSprite.height);
+  horseRevision++;onHorseChange();
+}
+function rearHorse(){
+  if(tvFocused||artFocused||bookReader.open||!horseFramesReady||horseRearing)return;
+  horseRearing=true;
+  // Gentle anticipation, a little suspended hold, then the same poses in
+  // reverse. Never restart mid-rear, which would make the figurine snap.
+  const sequence=reduced.matches?[[3,700],[0,0]]:[[1,180],[2,190],[3,460],[2,200],[1,190],[0,0]];
+  let i=0;
+  const next=()=>{
+    const [pose,duration]=sequence[i++];
+    setHorsePose(pose);
+    if(i===sequence.length){horseRearing=false;horseTimer=0;return;}
+    horseTimer=setTimeout(next,duration);
+  };
+  next();
+}
+horseButton.addEventListener('click',rearHorse);
 const shelfLeft=document.querySelector('.cabinet-books'),shelfRight=document.querySelector('.cabinet-books-right');
 function selectSpine(index){
   removedSpine=index;
@@ -164,6 +197,8 @@ function resizeFallbackBooks(){
   place(moonButton,left+moonRect.x*w*scale,top+moonRect.y*h*scale,moonRect.w*w*scale,moonRect.h*h*scale);
   place(flowerButton,left+flowerRect.x*w*scale,top+flowerRect.y*h*scale,flowerRect.w*w*scale,flowerRect.h*h*scale);
   place(rabbitButton,left+rabbitRect.x*w*scale,top+(rabbitRect.y-.025)*h*scale,rabbitRect.w*w*scale,(rabbitRect.h+.025)*h*scale);
+  place(horseButton,left+.470*w*scale,top+.375*h*scale,.251*w*scale,.116*h*scale);
+  horseButton.hidden=horseButton.hidden||!horseFramesReady;
   bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
 }
 
@@ -331,6 +366,30 @@ function startMemoryFrame(){
   });
 }
 startMemoryFrame();
+function loadHorseFrames(){
+  if(!horseCtx)return;
+  const loads=[1,2,3,4].map(n=>new Promise(resolve=>{
+    const img=new Image();img.onload=()=>resolve(img);
+    img.onerror=()=>resolve(null);img.src='horse-rear-0'+n+'.png';
+  }));
+  Promise.all(loads).then(images=>{
+    horseImages=images;
+    horseFramesReady=images.every(Boolean);
+    if(images[0])setHorsePose(0);
+    // A failed animation asset must not leave a broken display or a dead button.
+    if(!images[0]){
+      const fallbackHorse=new Image();
+      fallbackHorse.onload=()=>{
+        horseCtx.clearRect(0,0,horseSprite.width,horseSprite.height);
+        horseCtx.drawImage(fallbackHorse,30,240,700,467);
+        horseRevision++;onHorseChange();
+      };fallbackHorse.src='shelf-horse.webp';
+    }
+    if(!room.classList.contains('ready'))resizeFallbackBooks();
+    onHorseChange();
+  });
+}
+loadHorseFrames();
 const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' });
 if (!gl) return;
 const vs = `#version 300 es
@@ -399,9 +458,10 @@ const vec2 RABBIT_SIZE=vec2(.134,.088);
 // Right side of the bottom open shelf; both feet share the ornaments' baseline.
 const vec2 MEMORY_MIN=vec2(.660,.526);
 const vec2 MEMORY_SIZE=vec2(.177,.103);
-// Native 3:2 porcelain horse on the same shelf as the glass sunflower.
-const vec2 HORSE_MIN=vec2(.408,.385);
-const vec2 HORSE_SIZE=vec2(.360,.105);
+// Native 760:736 pose canvas; the visible rearing silhouette stays below
+// the shelf above, and the deepest hooves rest at the shelf baseline.
+const vec2 HORSE_MIN=vec2(.440,.361);
+const vec2 HORSE_SIZE=vec2(.316,.134);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -751,8 +811,8 @@ void main(){
         if(uHorseReady>.5){
           vec2 huv=(uv-HORSE_MIN)/HORSE_SIZE;
           // A little contact shadow directly under the three grounded hooves.
-          vec2 foot=(uv-(HORSE_MIN+HORSE_SIZE*vec2(.52,.975)))*CABINET_SIZE;
-          float shadow=exp(-pow(foot.x/.150,2.)-pow(foot.y/.012,2.));
+          vec2 foot=(uv-(HORSE_MIN+HORSE_SIZE*vec2(.54,.956)))*CABINET_SIZE;
+          float shadow=exp(-pow(foot.x/.095,2.)-pow(foot.y/.010,2.));
           c*=1.-.25*shadow;
           if(all(greaterThanEqual(huv,vec2(0.))) && all(lessThanEqual(huv,vec2(1.)))){
             vec4 horse=texture(uHorse,huv);
@@ -997,7 +1057,7 @@ function placeControl(button,points,r,ready){
   button.hidden=false;
   Object.assign(button.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
   // Exact quadrilateral hit polygons prevent neighboring spines from overlapping at oblique angles.
-  if(button.classList.contains('virtue-spine')||[moonButton,flowerButton,rabbitButton].includes(button)){
+  if(button.classList.contains('virtue-spine')||[moonButton,flowerButton,rabbitButton,horseButton].includes(button)){
     const polygon=[ps[0],ps[1],ps[3],ps[2]].map(([x,y])=>`${x-left}px ${y-top}px`).join(',');
     button.style.clipPath='polygon('+polygon+')';
   }
@@ -1023,9 +1083,10 @@ function updateControls(){
   placeControl(moonButton,corners(moonRect.x,moonRect.y,moonRect.x+moonRect.w,moonRect.y+moonRect.h),r,shelfReady&&moonLoaded);
   placeControl(flowerButton,corners(flowerRect.x,flowerRect.y,flowerRect.x+flowerRect.w,flowerRect.y+flowerRect.h),r,shelfReady&&flowerLoaded);
   placeControl(rabbitButton,corners(rabbitRect.x,rabbitRect.y-.025,rabbitRect.x+rabbitRect.w,rabbitRect.y+rabbitRect.h),r,shelfReady&&rabbitLoaded);
+  placeControl(horseButton,corners(.470,.375,.721,.491),r,shelfReady&&horseFramesReady);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,...bookButtons]){
+for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -1049,6 +1110,11 @@ function draw(){
   gl.uniform1f(uFlowerAge,reduced.matches?(flowerWanted?3:-1):Math.min(flowerAge,3));
   gl.uniform1f(uRabbitHop,reduced.matches?0:rabbitLift(rabbitAge));
   gl.uniform1f(uRabbitAge,rabbitAge>=0&&rabbitAge<.85?rabbitAge:-1);
+  if(horseRevision>0 && uploadedHorseRevision!==horseRevision){
+    gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,horseTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,horseSprite);
+    gl.uniform1f(uHorseReady,1);uploadedHorseRevision=horseRevision;
+  }
   if(memoryRevision>0 && uploadedMemoryRevision!==memoryRevision){
     gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,memoryTexture);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,memoryFrame);
@@ -1250,7 +1316,16 @@ function loadShelfOrnament(unit,name,src,onReady){
 }
 loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});
 loadShelfOrnament(9,'uRabbit','shelf-rabbit.webp',()=>{rabbitLoaded=true;});
-loadShelfOrnament(11,'uHorse','shelf-horse.webp',()=>{});
+const horseTexture=gl.createTexture(),uHorseReady=gl.getUniformLocation(program,'uHorseReady');
+let uploadedHorseRevision=-1;
+gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,horseTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.uniform1i(gl.getUniformLocation(program,'uHorse'),11);gl.uniform1f(uHorseReady,0);
+onHorseChange=()=>schedule();
 // Re-upload only when the picture changes, rather than continuously rendering
 // the entire room during each four-second still.
 const memoryTexture=gl.createTexture(),uMemoryFrameReady=gl.getUniformLocation(program,'uMemoryFrameReady');
