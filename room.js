@@ -120,11 +120,11 @@ const horseCtx=horseSprite.getContext('2d',{alpha:true});
 // The supplied images are already on equal transparent canvases; these small
 // horizontal registration corrections share a hind-hoof pivot between poses.
 const horseOffsets=[0,5,2,-11];
-// Preload one quiet, original neigh. Start directly in the accepted click
+// Preload Lacey’s chosen horse recording. Start directly in the accepted click
 // gesture, so browser autoplay rules don't delay the sound past the rear.
-const horseNeigh=new Audio('horse-neigh.mp3');
+const horseNeigh=new Audio('horse-neigh.mp3?v=56');
 horseNeigh.preload='auto';
-horseNeigh.volume=.72;
+horseNeigh.volume=.5;
 function playHorseNeigh(){
   try{
     horseNeigh.currentTime=0;
