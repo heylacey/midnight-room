@@ -94,11 +94,61 @@ moonButton.addEventListener('click',toggleMoon);
 let cabinetFocused=false,onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
 let flowerWanted=false,flowerStarted=-1,flowerLoaded=false,rabbitLoaded=false,rabbitStarted=-1;
 let onOrnamentChange=()=>{},rabbitTimer=0;
+let flowerDustStarted=-1,flowerDustSeed=0,flowerDustTimer=0,flowerDustEnd=0;
+const flowerDustLayer=document.querySelector('.cabinet-flower-dust');
+const FLOWER_DUST_MS=5600;
+// A soft cascade like sunlit dust, not a burst of large star symbols.
+for(let i=0;i<46;i++){
+  const rand=n=>{const x=Math.sin((i+1)*78.233+n*12.9898)*43758.5453;return x-Math.floor(x);};
+  const mote=document.createElement('i'),x=27.6+(rand(1)-.5)*19.0;
+  const end=x+(rand(2)-.5)*12;
+  mote.style.setProperty('--x',x+'%');
+  mote.style.setProperty('--y',(37.25+rand(3)*2.3)+'%');
+  mote.style.setProperty('--mx',(x+(end-x)*.48+(rand(4)-.5)*3)+'%');
+  mote.style.setProperty('--my',(42.4+rand(5)*1.6)+'%');
+  mote.style.setProperty('--ex',end+'%');
+  mote.style.setProperty('--ey',(47.4+rand(6)*1.5)+'%');
+  mote.style.setProperty('--size',(.22+Math.pow(rand(7),2)*.52)+'%');
+  mote.style.setProperty('--delay',(i*.032+rand(8)*.11)+'s');
+  mote.style.setProperty('--life',(2.75+rand(9)*1.10)+'s');
+  mote.style.setProperty('--alpha',(.55+rand(10)*.45).toFixed(2));
+  flowerDustLayer.append(mote);
+}
+function stopFlowerDust(){
+  clearTimeout(flowerDustTimer);clearTimeout(flowerDustEnd);
+  flowerDustTimer=flowerDustEnd=0;flowerDustStarted=-1;
+  room.classList.remove('flower-dusting');
+}
+function scheduleFlowerDust(delay){
+  clearTimeout(flowerDustTimer);
+  flowerDustTimer=setTimeout(startFlowerDust,delay);
+}
+function startFlowerDust(){
+  if(!flowerWanted)return;
+  // Don't light an invisible display while the TV, book or portrait is open.
+  if(document.hidden||tvFocused||artFocused||bookReader.open||memoryViewer.open){
+    scheduleFlowerDust(4500);return;
+  }
+  clearTimeout(flowerDustEnd);
+  flowerDustStarted=performance.now();flowerDustSeed=(flowerDustSeed+1)%97;
+  room.classList.remove('flower-dusting');
+  void flowerDustLayer.offsetWidth;
+  room.classList.add('flower-dusting');
+  flowerDustEnd=setTimeout(()=>{
+    flowerDustStarted=-1;flowerDustEnd=0;
+    room.classList.remove('flower-dusting');onOrnamentChange();
+  },FLOWER_DUST_MS);
+  onOrnamentChange();
+  // Finite, occasional showers; the room can sleep between them.
+  if(!reduced.matches)scheduleFlowerDust(14500+Math.random()*9000);
+}
 function toggleFlower(){
   if(tvFocused||artFocused||bookReader.open)return;
   flowerWanted=!flowerWanted;
   flowerStarted=flowerWanted?performance.now():-1;
   room.classList.toggle('flower-lit',flowerWanted);
+  stopFlowerDust();
+  if(flowerWanted)scheduleFlowerDust(850);
   flowerButton.setAttribute('aria-pressed',String(flowerWanted));
   flowerButton.setAttribute('aria-label',flowerWanted?'Let the sunflower sleep':'Wake the sunflower');
   onOrnamentChange();
@@ -578,6 +628,8 @@ uniform sampler2D uFlower;
 uniform float uFlowerReady;
 uniform float uFlowerLevel;
 uniform float uFlowerAge;
+uniform float uFlowerDust;
+uniform float uFlowerSeed;
 uniform sampler2D uRabbit;
 uniform float uRabbitReady;
 uniform float uRabbitHop;
@@ -739,6 +791,36 @@ vec3 fairyDust(vec2 uv,float time){
     float twinkle=.74+.26*sin(age*8.+j*2.2);
     vec3 hue=mix(vec3(1.,.93,.74),vec3(.75,.90,1.),b*.68);
     color+=hue*moonStar(p,center*CABINET_SIZE,size)*alpha*twinkle;
+  }
+  return color;
+}
+// Close, warm motes drift down from the crown of the bell jar. Small
+// circular cores and diffuse halos, no cross-shaped flares or hard sparks.
+vec3 sunflowerDust(vec2 uv,float age,float seed){
+  vec3 color=vec3(0.);
+  vec2 p=uv*CABINET_SIZE;
+  float aa=max(.00055,length(fwidth(p))*.43);
+  for(int i=0;i<46;i++){
+    float j=float(i)+1.+seed*57.13;
+    float a=hash(vec2(j,11.4)),b=hash(vec2(j,32.8)),r=hash(vec2(j,57.2)),q=hash(vec2(j,79.7));
+    float life=2.75+q*1.1;
+    float elapsed=age-float(i)*.032-b*.11;
+    if(elapsed<0.||elapsed>=life)continue;
+    float t=elapsed/life;
+    float x=.276+(a-.5)*.190;
+    float sway=(r-.5)*.120;
+    vec2 center=vec2(x+sway*t+.015*sin(t*7.+j)*sin(t*3.14159265),
+      mix(.3725+b*.023,.474+q*.015,pow(t,1.17)));
+    float size=.00125+.0018*pow(r,2.);
+    vec2 d=p-center*CABINET_SIZE;
+    if(any(greaterThan(abs(d),vec2((size+aa)*4.5))))continue;
+    float alpha=smoothstep(0.,.13,t)*(1.-smoothstep(.73,1.,t));
+    alpha*=.72+.28*sin(elapsed*4.8+j);
+    float spread=max(size,aa);
+    float k=dot(d,d)/(spread*spread);
+    float luminance=(.69*exp(-k*1.05)+.22*exp(-k*.18))*alpha;
+    vec3 hue=mix(vec3(1.,.72,.31),vec3(1.,.96,.79),b);
+    color+=hue*luminance;
   }
   return color;
 }
@@ -946,30 +1028,61 @@ void main(){
           if(uMoonDust>=0. && uMoonDust<5.6 && uv.x>.118 && uv.x<.878 && uv.y>.502 && uv.y<.629)
             c+=fairyDust(uv,uMoonDust);
         }
-        // A tiny sunrise in the glass: dormant petals, a warm expanding glow
-        // and, on the rise, a second soft bloom around the little daisy.
+        // Mommy's little sun: each material catches a different part of
+        // the light. The core wakes first, then petals, gilding, glass and daisy.
         if(uFlowerReady>.5){
-          if(uv.x>.118 && uv.x<.878 && uv.y>.373 && uv.y<.490){
-            vec2 d=(uv-(FLOWER_MIN+FLOWER_SIZE*vec2(.5,.38)))*CABINET_SIZE;
-            c+=uFlowerLevel*exp(-dot(d,d)/.013)*vec3(.24,.115,.021);
+          float age=max(0.,uFlowerAge);
+          float warm=clamp(uFlowerLevel,0.,1.);
+          float pulse=uFlowerDust>=0.?sin(3.14159265*clamp(uFlowerDust/5.6,0.,1.))*.13:0.;
+          float heart=smoothstep(.0,.70,age)*warm;
+          float petalWake=smoothstep(.27,1.65,age)*warm;
+          float glassWake=smoothstep(.75,2.25,age)*warm;
+          float daisyWake=smoothstep(1.40,2.8,age)*warm;
+          // Local illumination is restricted to the real wood compartment
+          // plus a thin reflection along the shelf's front edge.
+          if(uv.x>.119 && uv.x<.875 && uv.y>.368 && uv.y<.502){
+            vec2 d=(uv-(FLOWER_MIN+FLOWER_SIZE*vec2(.5,.37)))*CABINET_SIZE;
+            float glow=exp(-pow(d.x/.154,2.)-pow(d.y/.137,2.));
+            float amber=exp(-pow(d.x/.237,2.)-pow(d.y/.215,2.));
+            float shelfGold=exp(-pow((uv.x-.276)/.163,2.)-pow((uv.y-.491)/.0048,2.));
+            c+=(heart+warm*pulse)*glow*vec3(.27,.128,.027);
+            c+=glassWake*amber*vec3(.080,.036,.007);
+            c+=glassWake*shelfGold*vec3(.135,.071,.018);
           }
           vec2 fuv=(uv-FLOWER_MIN)/FLOWER_SIZE;
           if(all(greaterThanEqual(fuv,vec2(0.))) && all(lessThanEqual(fuv,vec2(1.)))){
             vec4 flower=texture(uFlower,fuv);
-            float core=exp(-dot((fuv-vec2(.5,.38))/vec2(.28,.24),(fuv-vec2(.5,.38))/vec2(.28,.24)));
-            vec3 asleep=flower.rgb*mix(.73,.49,core);
-            float warm=clamp(uFlowerLevel,0.,1.);
-            vec3 lit=mix(asleep,flower.rgb,warm);
-            float spread=smoothstep(0.,1.7,max(0.,uFlowerAge));
-            float radius=length((fuv-vec2(.5,.38))/vec2(.67,1.));
-            float wall=exp(-pow((radius-mix(.015,.55,spread))/.13,2.));
-            float wave=uFlowerAge>=0.?wall*(1.-smoothstep(.55,1.,spread))*warm:0.;
-            float glass=1.-smoothstep(.87,1.,length((fuv-vec2(.5,.49))/vec2(.44,.43)));
-            float daisy=exp(-dot((fuv-vec2(.61,.708))/vec2(.11,.064),(fuv-vec2(.61,.708))/vec2(.11,.064)));
-            float daisyWake=smoothstep(.95,2.2,max(0.,uFlowerAge))*warm;
-            lit+=vec3(.18,.09,.018)*(core*warm+wave*.55*glass+daisy*daisyWake*.48);
+            vec2 delta=(fuv-vec2(.500,.372))/vec2(.30,.238);
+            float core=exp(-dot(delta,delta)*4.3);
+            float inner=exp(-dot(delta,delta)*1.7);
+            float petalShape=1.-smoothstep(.70,1.20,length((fuv-vec2(.5,.372))/vec2(.382,.251)));
+            float goldMask=smoothstep(.12,.62,flower.r-flower.b)*smoothstep(.21,.70,flower.r);
+            float petals=petalShape*goldMask;
+            float lum=dot(flower.rgb,vec3(.299,.587,.114));
+            vec3 asleep=flower.rgb*mix(.77,.49,petalShape);
+            vec3 lit=mix(asleep,flower.rgb,glassWake*.82);
+            lit=mix(lit,flower.rgb,petals*petalWake);
+            // Glow of each honeycomb facet remains visible, with a soft
+            // champagne centre rather than a flat painted white circle.
+            lit+=vec3(.28,.16,.033)*inner*heart*(.45+.55*lum);
+            lit=mix(lit,vec3(1.,.91,.60)*(.72+.28*lum),core*heart*.48);
+            lit+=vec3(.19,.092,.014)*petals*petalWake;
+            // Light catches the curved glass shoulders, narrow vertical
+            // reflections, brass finial, daisy and golden rim at their own UVs.
+            float glassCurve=exp(-pow((length((fuv-vec2(.5,.427))/vec2(.407,.325))-1.)/.045,2.))*(1.-smoothstep(.14,.50,fuv.y));
+            float glassSide=(exp(-pow((fuv.x-.102)/.023,2.))+exp(-pow((fuv.x-.899)/.022,2.)))*smoothstep(.20,.39,fuv.y)*(1.-smoothstep(.71,.84,fuv.y));
+            float finial=exp(-pow((fuv.x-.5)/.067,2.)-pow((fuv.y-.045)/.055,2.));
+            float daisy=exp(-pow((fuv.x-.608)/.094,2.)-pow((fuv.y-.713)/.060,2.));
+            float brass=exp(-pow((fuv.y-.822)/.015,2.))*exp(-pow((fuv.x-.5)/.45,4.));
+            lit+=vec3(.32,.22,.083)*glassWake*(glassCurve*.75+glassSide*.48+finial*.50+brass*.42);
+            lit+=vec3(.20,.14,.050)*daisy*daisyWake;
+            lit+=vec3(.24,.13,.030)*pulse*warm*(inner+petals*.45);
             c=mix(c,lit,flower.a);
           }
+          // A brief, weightless rain survives outside the narrow silhouette,
+          // but never crosses the compartment's wooden shelf or the horse.
+          if(uFlowerDust>=0.&&uv.x>.118&&uv.x<.426&&uv.y>.369&&uv.y<.492)
+            c+=sunflowerDust(uv,uFlowerDust,uFlowerSeed)*warm;
         }
         if(uHorseReady>.5){
           vec2 huv=(uv-HORSE_MIN)/HORSE_SIZE;
@@ -981,7 +1094,7 @@ void main(){
             vec4 horse=texture(uHorse,huv);
             vec3 porcelain=horse.rgb*vec3(.94,.90,.85);
             // Reflect a whisper of warm light from the neighboring sunflower.
-            porcelain+=horse.rgb*uFlowerLevel*vec3(.07,.033,.006)*(1.-huv.x);
+            porcelain+=horse.rgb*uFlowerLevel*vec3(.12,.057,.010)*pow(1.-huv.x,2.2);
             c=mix(c,porcelain,horse.a);
           }
         }
@@ -1282,7 +1395,10 @@ function draw(){
   const now=performance.now(),flowerAge=flowerStarted<0?-1:(now-flowerStarted)/1000;
   const rabbitAge=rabbitStarted<0?-1:(now-rabbitStarted)/1000;
   gl.uniform1f(uFlowerLevel,flowerLevel);
-  gl.uniform1f(uFlowerAge,reduced.matches?(flowerWanted?3:-1):Math.min(flowerAge,3));
+  gl.uniform1f(uFlowerAge,flowerStarted<0||reduced.matches?3:Math.min(flowerAge,3));
+  const flowerDustAge=flowerDustStarted<0?-1:(now-flowerDustStarted)/1000;
+  gl.uniform1f(uFlowerDust,flowerDustAge<0||flowerDustAge>=5.6?-1:reduced.matches?2.15:flowerDustAge);
+  gl.uniform1f(uFlowerSeed,flowerDustSeed);
   gl.uniform1f(uRabbitHop,reduced.matches?0:rabbitLift(rabbitAge));
   gl.uniform1f(uRabbitAge,rabbitAge>=0&&rabbitAge<.85?rabbitAge:-1);
   if(horseRevision>0 && uploadedHorseRevision!==horseRevision){
@@ -1353,9 +1469,10 @@ function frame(time){
   flowerLevel+=(flowerTarget-flowerLevel)*(reduced.matches?1:1-Math.exp(-dt*3.4));
   const flowerMoving=Math.abs(flowerTarget-flowerLevel)>.001;
   if(!flowerMoving)flowerLevel=flowerTarget;
-  const sunRising=!reduced.matches&&flowerStarted>=0&&time-flowerStarted<2300;
+  const sunRising=!reduced.matches&&flowerStarted>=0&&time-flowerStarted<3000;
+  const flowerShower=!reduced.matches&&flowerDustStarted>=0&&time-flowerDustStarted<FLOWER_DUST_MS;
   const rabbitHopping=rabbitStarted>=0&&time-rabbitStarted<850;
-  const moving=cameraMoving||lightMoving||moonMoving||dusting||flowerMoving||sunRising||rabbitHopping;
+  const moving=cameraMoving||lightMoving||moonMoving||dusting||flowerMoving||sunRising||flowerShower||rabbitHopping;
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
@@ -1473,6 +1590,7 @@ moonImage.onload=()=>{
 moonImage.onerror=()=>console.error('Midnight Room: moon lamp unavailable');
 moonImage.src='moon-lamp.webp';
 const uFlowerLevel=gl.getUniformLocation(program,'uFlowerLevel'),uFlowerAge=gl.getUniformLocation(program,'uFlowerAge'),
+      uFlowerDust=gl.getUniformLocation(program,'uFlowerDust'),uFlowerSeed=gl.getUniformLocation(program,'uFlowerSeed'),
       uRabbitHop=gl.getUniformLocation(program,'uRabbitHop'),uRabbitAge=gl.getUniformLocation(program,'uRabbitAge');
 function loadShelfOrnament(unit,name,src,onReady){
   const tex=gl.createTexture(),ready=gl.getUniformLocation(program,name+'Ready');
