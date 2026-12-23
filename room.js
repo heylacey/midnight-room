@@ -11,6 +11,8 @@ const tvButton=document.getElementById('tv-action');
 const broadcast=window.LaceyBroadcast;
 const cabinetButton=document.getElementById('cabinet-action');
 const moonButton=document.getElementById('moon-action');
+const flowerButton=document.getElementById('flower-action');
+const rabbitButton=document.getElementById('rabbit-action');
 const cabinetReturn=document.getElementById('cabinet-return');
 const bookReader=document.getElementById('virtue-reader');
 const bookTitles=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
@@ -20,6 +22,9 @@ const shelf={x:.236,y:.2455,w:.528,h:.1155};
 // UVs measured against the original cabinet artwork. The lamp's opaque foot
 // meets the bottom open shelf, retaining the native 1199:1312 aspect ratio.
 const moonRect={x:.151,y:.510,w:.2495,h:.1195};
+// Keep the native 2:3 art proportions and align the bases to their shelves.
+const flowerRect={x:.194,y:.382,w:.164,h:.108};
+const rabbitRect={x:.447,y:.540,w:.134,h:.088};
 const cabinetView={centerV:.376,span:.555};
 let moonWanted=false,moonDustStarted=-1,onMoonChange=()=>{},moonLoaded=false;
 // Three taps within one and a half seconds unlock a tiny, repeatable secret.
@@ -76,6 +81,34 @@ function toggleMoon(){
 }
 moonButton.addEventListener('click',toggleMoon);
 let cabinetFocused=false,onCabinetChange=()=>{setCabinetFocus(!cabinetFocused);resizeFallbackBooks();};
+let flowerWanted=false,flowerStarted=-1,flowerLoaded=false,rabbitLoaded=false,rabbitStarted=-1;
+let onOrnamentChange=()=>{},rabbitTimer=0;
+function toggleFlower(){
+  if(tvFocused||artFocused||bookReader.open)return;
+  flowerWanted=!flowerWanted;
+  flowerStarted=flowerWanted?performance.now():-1;
+  room.classList.toggle('flower-lit',flowerWanted);
+  flowerButton.setAttribute('aria-pressed',String(flowerWanted));
+  flowerButton.setAttribute('aria-label',flowerWanted?'Let the sunflower sleep':'Wake the sunflower');
+  onOrnamentChange();
+}
+function hopRabbit(){
+  if(tvFocused||artFocused||bookReader.open)return;
+  rabbitStarted=performance.now();
+  clearTimeout(rabbitTimer);
+  room.classList.remove('rabbit-hopping');
+  void room.offsetWidth; // restart even for rapid repeat clicks
+  room.classList.add('rabbit-hopping');
+  rabbitTimer=setTimeout(()=>room.classList.remove('rabbit-hopping'),850);
+  onOrnamentChange();
+}
+function rabbitLift(age){
+  if(age<0||age>=.85)return 0;
+  if(age<.48){const p=age/.48;return .025*4*p*(1-p);}
+  const p=(age-.48)/.37;return .013*4*p*(1-p);
+}
+flowerButton.addEventListener('click',toggleFlower);
+rabbitButton.addEventListener('click',hopRabbit);
 let onBookOpen=()=>{},onBookSelectionChanged=()=>{},removedSpine=null;
 const shelfLeft=document.querySelector('.cabinet-books'),shelfRight=document.querySelector('.cabinet-books-right');
 function selectSpine(index){
@@ -129,6 +162,8 @@ function resizeFallbackBooks(){
   };
   place(cabinetButton,left,top,w*scale,h*scale);
   place(moonButton,left+moonRect.x*w*scale,top+moonRect.y*h*scale,moonRect.w*w*scale,moonRect.h*h*scale);
+  place(flowerButton,left+flowerRect.x*w*scale,top+flowerRect.y*h*scale,flowerRect.w*w*scale,flowerRect.h*h*scale);
+  place(rabbitButton,left+rabbitRect.x*w*scale,top+(rabbitRect.y-.025)*h*scale,rabbitRect.w*w*scale,(rabbitRect.h+.025)*h*scale);
   bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
 }
 
@@ -234,6 +269,14 @@ uniform float uMoonReady;
 uniform float uMoonLevel;
 uniform float uMoonDust;
 uniform float uMoonShake;
+uniform sampler2D uFlower;
+uniform float uFlowerReady;
+uniform float uFlowerLevel;
+uniform float uFlowerAge;
+uniform sampler2D uRabbit;
+uniform float uRabbitReady;
+uniform float uRabbitHop;
+uniform float uRabbitAge;
 uniform sampler2D uBooks;
 uniform float uBooksReady;
 uniform vec2 uMissingSpine;
@@ -258,6 +301,10 @@ const vec3 CABINET_BASE=vec3(2.60,.002,-3.76);
 const vec2 CABINET_SIZE=vec2(1.203,2.75);
 const vec2 MOON_MIN=vec2(.151,.510);
 const vec2 MOON_SIZE=vec2(.2495,.1195);
+const vec2 FLOWER_MIN=vec2(.194,.382);
+const vec2 FLOWER_SIZE=vec2(.164,.108);
+const vec2 RABBIT_MIN=vec2(.447,.540);
+const vec2 RABBIT_SIZE=vec2(.134,.088);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -579,6 +626,46 @@ void main(){
           if(uMoonDust>=0. && uMoonDust<5.6 && uv.x>.118 && uv.x<.878 && uv.y>.502 && uv.y<.629)
             c+=fairyDust(uv,uMoonDust);
         }
+        // A tiny sunrise in the glass: dormant petals, a warm expanding glow
+        // and, on the rise, a second soft bloom around the little daisy.
+        if(uFlowerReady>.5){
+          if(uv.x>.118 && uv.x<.878 && uv.y>.373 && uv.y<.490){
+            vec2 d=(uv-(FLOWER_MIN+FLOWER_SIZE*vec2(.5,.38)))*CABINET_SIZE;
+            c+=uFlowerLevel*exp(-dot(d,d)/.013)*vec3(.24,.115,.021);
+          }
+          vec2 fuv=(uv-FLOWER_MIN)/FLOWER_SIZE;
+          if(all(greaterThanEqual(fuv,vec2(0.))) && all(lessThanEqual(fuv,vec2(1.)))){
+            vec4 flower=texture(uFlower,fuv);
+            float core=exp(-dot((fuv-vec2(.5,.38))/vec2(.28,.24),(fuv-vec2(.5,.38))/vec2(.28,.24)));
+            vec3 asleep=flower.rgb*mix(.73,.49,core);
+            float warm=clamp(uFlowerLevel,0.,1.);
+            vec3 lit=mix(asleep,flower.rgb,warm);
+            float spread=smoothstep(0.,1.7,max(0.,uFlowerAge));
+            float radius=length((fuv-vec2(.5,.38))/vec2(.67,1.));
+            float wall=exp(-pow((radius-mix(.015,.55,spread))/.13,2.));
+            float wave=uFlowerAge>=0.?wall*(1.-smoothstep(.55,1.,spread))*warm:0.;
+            float glass=1.-smoothstep(.87,1.,length((fuv-vec2(.5,.49))/vec2(.44,.43)));
+            float daisy=exp(-dot((fuv-vec2(.61,.708))/vec2(.11,.064),(fuv-vec2(.61,.708))/vec2(.11,.064)));
+            float daisyWake=smoothstep(.95,2.2,max(0.,uFlowerAge))*warm;
+            lit+=vec3(.18,.09,.018)*(core*warm+wave*.55*glass+daisy*daisyWake*.48);
+            c=mix(c,lit,flower.a);
+          }
+        }
+        if(uRabbitReady>.5){
+          // The contact shadow softens as the rigid porcelain figurine lifts.
+          vec2 foot=(uv-(RABBIT_MIN+RABBIT_SIZE*vec2(.48,.985)))*CABINET_SIZE;
+          float lift=clamp(uRabbitHop/.025,0.,1.);
+          float contact=exp(-pow(foot.x/mix(.068,.087,lift),2.)-pow(foot.y/.011,2.));
+          c*=1.-contact*mix(.36,.13,lift);
+          vec2 ruv=(uv+vec2(0.,uRabbitHop)-RABBIT_MIN)/RABBIT_SIZE;
+          if(all(greaterThanEqual(ruv,vec2(0.))) && all(lessThanEqual(ruv,vec2(1.)))){
+            vec4 rabbit=texture(uRabbit,ruv);
+            float response=uRabbitAge>=0.?(.04*(1.-smoothstep(0.,.85,uRabbitAge))):0.;
+            vec3 porcelain=rabbit.rgb*vec3(.93,.89,.83)+rabbit.rgb*response;
+            porcelain+=rabbit.rgb*uMoonLevel*vec3(.065,.032,.009)*(1.-ruv.x);
+            c=mix(c,porcelain,rabbit.a);
+          }
+        }
         // The book row is exactly registered to the second shelf in cabinet UVs.
         vec2 buv=(uv-vec2(.236,.2455))/vec2(.528,.1155);
         if(uBooksReady>.5 && all(greaterThanEqual(buv,vec2(0.))) && all(lessThanEqual(buv,vec2(1.)))){
@@ -698,6 +785,8 @@ let yaw=0,pitch=0,targetYaw=0,targetPitch=0,lastTime=0,raf=0,loaded=false,drag=n
 onLampChange=()=>{if(reduced.matches)lampLevel=lampWanted?1:0;schedule();};
 let moonLevel=moonWanted?1:0;
 onMoonChange=()=>{if(reduced.matches)moonLevel=moonWanted?1:0;schedule();};
+let flowerLevel=flowerWanted?1:0;
+onOrnamentChange=()=>{if(reduced.matches)flowerLevel=flowerWanted?1:0;schedule();};
 // Project the world-space hit regions through exactly the same camera as
 // the renderer. Transparent, accessible buttons track their objects.
 const homeCamera=[0,1.57,1.25],artCenter=[-2.60,1.9175,-4.115],tvCenter=[0,1.9175,-4.065];
@@ -786,7 +875,7 @@ function placeControl(button,points,r,ready){
   button.hidden=false;
   Object.assign(button.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
   // Exact quadrilateral hit polygons prevent neighboring spines from overlapping at oblique angles.
-  if(button.classList.contains('virtue-spine')||button===moonButton){
+  if(button.classList.contains('virtue-spine')||[moonButton,flowerButton,rabbitButton].includes(button)){
     const polygon=[ps[0],ps[1],ps[3],ps[2]].map(([x,y])=>`${x-left}px ${y-top}px`).join(',');
     button.style.clipPath='polygon('+polygon+')';
   }
@@ -810,9 +899,11 @@ function updateControls(){
   const shelfReady=cabinetLoaded&&!artFocused&&!tvFocused&&!flight;
   placeControl(cabinetButton,corners(0,0,1,1),r,shelfReady);
   placeControl(moonButton,corners(moonRect.x,moonRect.y,moonRect.x+moonRect.w,moonRect.y+moonRect.h),r,shelfReady&&moonLoaded);
+  placeControl(flowerButton,corners(flowerRect.x,flowerRect.y,flowerRect.x+flowerRect.w,flowerRect.y+flowerRect.h),r,shelfReady&&flowerLoaded);
+  placeControl(rabbitButton,corners(rabbitRect.x,rabbitRect.y-.025,rabbitRect.x+rabbitRect.w,rabbitRect.y+rabbitRect.h),r,shelfReady&&rabbitLoaded);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,...bookButtons]){
+for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -830,6 +921,12 @@ function draw(){
   const dustAge=moonDustStarted<0?-1:(performance.now()-moonDustStarted)/1000;
   gl.uniform1f(uMoonDust,dustAge<0||dustAge>=5.6?-1:(reduced.matches?1.0:dustAge));
   gl.uniform1f(uMoonShake,!reduced.matches&&dustAge>0&&dustAge<.92?dustAge:0);
+  const now=performance.now(),flowerAge=flowerStarted<0?-1:(now-flowerStarted)/1000;
+  const rabbitAge=rabbitStarted<0?-1:(now-rabbitStarted)/1000;
+  gl.uniform1f(uFlowerLevel,flowerLevel);
+  gl.uniform1f(uFlowerAge,reduced.matches?(flowerWanted?3:-1):Math.min(flowerAge,3));
+  gl.uniform1f(uRabbitHop,reduced.matches?0:rabbitLift(rabbitAge));
+  gl.uniform1f(uRabbitAge,rabbitAge>=0&&rabbitAge<.85?rabbitAge:-1);
   gl.uniform1f(uTvOn,tvWanted?1:0);
   if(tvWanted&&uploadedBroadcast!==broadcast.revision){
     gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,tvTexture);
@@ -879,7 +976,13 @@ function frame(time){
   const moonMoving=Math.abs(moonTarget-moonLevel)>.001;
   if(!moonMoving)moonLevel=moonTarget;
   const dusting=moonDustStarted>=0&&time-moonDustStarted<5600;
-  const moving=cameraMoving||lightMoving||moonMoving||dusting;
+  const flowerTarget=flowerWanted?1:0;
+  flowerLevel+=(flowerTarget-flowerLevel)*(reduced.matches?1:1-Math.exp(-dt*3.4));
+  const flowerMoving=Math.abs(flowerTarget-flowerLevel)>.001;
+  if(!flowerMoving)flowerLevel=flowerTarget;
+  const sunRising=!reduced.matches&&flowerStarted>=0&&time-flowerStarted<2300;
+  const rabbitHopping=rabbitStarted>=0&&time-rabbitStarted<850;
+  const moving=cameraMoving||lightMoving||moonMoving||dusting||flowerMoving||sunRising||rabbitHopping;
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
@@ -923,7 +1026,7 @@ image.onload=()=>{
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   gl.generateMipmap(gl.TEXTURE_2D);
-  loaded=true;lampLevel=lampWanted?1:0;moonLevel=moonWanted?1:0;draw();room.classList.add('ready');if(tvFocused)startTVFlight();else if(moonDustStarted>=0)schedule();
+  loaded=true;lampLevel=lampWanted?1:0;moonLevel=moonWanted?1:0;flowerLevel=flowerWanted?1:0;draw();room.classList.add('ready');if(tvFocused)startTVFlight();else if(moonDustStarted>=0||flowerStarted>=0||rabbitStarted>=0)schedule();
 };
 image.onerror=()=>console.error('Midnight Room: wallpaper unavailable');
 image.src='royal-damask.webp';
@@ -996,4 +1099,28 @@ moonImage.onload=()=>{
 };
 moonImage.onerror=()=>console.error('Midnight Room: moon lamp unavailable');
 moonImage.src='moon-lamp.webp';
+const uFlowerLevel=gl.getUniformLocation(program,'uFlowerLevel'),uFlowerAge=gl.getUniformLocation(program,'uFlowerAge'),
+      uRabbitHop=gl.getUniformLocation(program,'uRabbitHop'),uRabbitAge=gl.getUniformLocation(program,'uRabbitAge');
+function loadShelfOrnament(unit,name,src,onReady){
+  const tex=gl.createTexture(),ready=gl.getUniformLocation(program,name+'Ready');
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.uniform1i(gl.getUniformLocation(program,name),unit);gl.uniform1f(ready,0);
+  const img=new Image();
+  img.onload=()=>{
+    gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+    gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1f(ready,1);
+    onReady();if(loaded)draw();
+  };
+  img.onerror=()=>console.error('Midnight Room: '+src+' unavailable');
+  img.src=src;
+}
+loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});
+loadShelfOrnament(9,'uRabbit','shelf-rabbit.webp',()=>{rabbitLoaded=true;});
 })();

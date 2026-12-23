@@ -85,3 +85,30 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
   #room.moon-dusting .cabinet-moon-dust i{left:var(--mx);top:var(--my);animation:moon-dust-still 5.6s both}
   @keyframes moon-dust-still{0%,92%{opacity:.85}100%{opacity:0}}
 }
+
+/* The shelf curiosities use the same world-registered coordinates as WebGL. */
+#flower-action,#rabbit-action{z-index:3}
+#room.art-focused #flower-action,#room.tv-focused #flower-action,#room.book-selected #flower-action,
+#room.art-focused #rabbit-action,#room.tv-focused #rabbit-action,#room.book-selected #rabbit-action{display:none}
+.cabinet-flower{position:absolute;left:19.4%;top:38.2%;width:16.4%;height:10.8%;pointer-events:none}
+.cabinet-flower img{display:block;width:100%;height:100%;object-fit:fill;filter:brightness(.66) saturate(.83);transition:filter 1.6s ease-out}
+#room.flower-lit .cabinet-flower img{filter:brightness(1.04) saturate(1)}
+.cabinet-flower-halo{position:absolute;left:11.8%;top:37.3%;width:76%;height:11.7%;background:radial-gradient(ellipse at 21% 48%,#ffb7445c,transparent 34%);opacity:0;transition:opacity 1.6s ease-out;pointer-events:none}
+#room.flower-lit .cabinet-flower-halo{opacity:1}
+.cabinet-flower-bloom{position:absolute;inset:13% 9% 17%;border-radius:50% 50% 20% 20%;overflow:hidden;opacity:0;mix-blend-mode:screen;pointer-events:none}
+.cabinet-flower-bloom::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#ffdc89aa,transparent 56%);transform:scale(.15);opacity:0}
+#room.flower-lit .cabinet-flower-bloom{opacity:1}
+#room.flower-lit .cabinet-flower-bloom::before{animation:flower-sunrise 2s ease-out both}
+@keyframes flower-sunrise{0%{opacity:0;transform:scale(.15)}22%{opacity:.75}75%{opacity:.28}100%{opacity:0;transform:scale(1.65)}}
+.cabinet-rabbit{position:absolute;left:44.7%;top:54%;width:13.4%;height:8.8%;object-fit:fill;filter:brightness(.9) saturate(.91);pointer-events:none}
+.cabinet-rabbit-shadow{position:absolute;left:45.6%;top:62%;width:11.6%;height:1%;border-radius:50%;background:radial-gradient(ellipse,#170c06a6,transparent 68%);pointer-events:none}
+#room.rabbit-hopping .cabinet-rabbit{animation:rabbit-hop .85s linear both}
+#room.rabbit-hopping .cabinet-rabbit-shadow{animation:rabbit-shadow .85s linear both}
+@keyframes rabbit-hop{0%,56.5%,100%{transform:translateY(0)}14.1%,42.4%{transform:translateY(-21.3%)}28.3%{transform:translateY(-28.4%)}67.4%,89.1%{transform:translateY(-11.1%)}78.3%{transform:translateY(-14.8%)}}
+@keyframes rabbit-shadow{0%,56.5%,100%{opacity:1;transform:scaleX(1)}28.3%{opacity:.38;transform:scaleX(1.25)}78.3%{opacity:.67;transform:scaleX(1.12)}}
+@media(prefers-reduced-motion:reduce){
+  .cabinet-flower img,.cabinet-flower-halo{transition:none}
+  #room.flower-lit .cabinet-flower-bloom::before,#room.rabbit-hopping .cabinet-rabbit-shadow{animation:none}
+  #room.rabbit-hopping .cabinet-rabbit{animation:rabbit-greeting .85s ease-out both}
+  @keyframes rabbit-greeting{0%,100%{filter:brightness(.9) saturate(.91)}35%{filter:brightness(1.09) saturate(.91)}}
+}

@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1320">
 <title>Midnight Room</title>
-<link rel="stylesheet" href="room.css?v=49">
+<link rel="stylesheet" href="room.css?v=51">
 <link rel="stylesheet" href="booklet.css?v=37">
 <link rel="stylesheet" href="virtue-reader.css?v=46">
 </head>
 <body>
-<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Select the cabinet to walk closer, or select any of its nine books to read it. Select the moon lamp on the lowest open shelf to switch it on and off. Select the television to approach it and play the LaceyDaisy intro followed by the music collection booklet; select again or press Escape to turn it off and return." tabindex="0">
+<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Select the cabinet to walk closer, or select any of its nine books to read it. Select the moon lamp on the lowest open shelf to switch it on and off, the rabbit to make it hop, or the golden flower above to awaken it. Select the television to approach it and play the LaceyDaisy intro followed by the music collection booklet; select again or press Escape to turn it off and return." tabindex="0">
   <div class="fallback" aria-hidden="true">
     <div class="fallback-wall"><img class="fallback-art" src="framed-wonderland-detail.webp" alt=""><div class="fallback-tv"><canvas id="broadcast-screen" width="960" height="540" hidden></canvas></div></div>
     <div class="fallback-floor"></div>
     <div class="fallback-ceiling"></div>
     <div class="fallback-lamp-glow"></div>
-    <div class="fallback-cabinet"><img class="cabinet-picture" src="display-cabinet.webp" alt=""><img class="cabinet-books" src="virtue-books.webp" alt=""><img class="cabinet-books cabinet-books-right" src="virtue-books.webp" alt="" hidden><div class="cabinet-moon-halo"></div><img class="cabinet-moon" src="moon-lamp.webp" alt=""><div class="cabinet-moon-dust"></div></div>
+    <div class="fallback-cabinet"><img class="cabinet-picture" src="display-cabinet.webp" alt=""><img class="cabinet-books" src="virtue-books.webp" alt=""><img class="cabinet-books cabinet-books-right" src="virtue-books.webp" alt="" hidden><div class="cabinet-moon-halo"></div><img class="cabinet-moon" src="moon-lamp.webp" alt=""><div class="cabinet-moon-dust"></div><div class="cabinet-flower-halo"></div><div class="cabinet-flower"><img src="shelf-sunflower.webp" alt=""><i class="cabinet-flower-bloom"></i></div><div class="cabinet-rabbit-shadow"></div><img class="cabinet-rabbit" src="shelf-rabbit.webp" alt=""></div>
     <img id="fallback-lamp" src="lamp-off.webp" alt="">
   </div>
   <canvas id="view" aria-hidden="true"></canvas>
@@ -35,6 +35,8 @@
   <button id="lamp-action" class="scene-control" type="button" aria-label="Turn floor lamp on" aria-pressed="false"></button>
   <button id="cabinet-action" class="scene-control" type="button" aria-label="Walk closer to the bookcase" aria-pressed="false"></button>
   <button id="moon-action" class="scene-control" type="button" aria-label="Turn moon lamp on" aria-pressed="false" hidden></button>
+  <button id="flower-action" class="scene-control" type="button" aria-label="Wake the sunflower" aria-pressed="false" hidden></button>
+  <button id="rabbit-action" class="scene-control" type="button" aria-label="Make the porcelain rabbit hop" hidden></button>
   <div id="virtue-spines" aria-label="Fruit of the Spirit books"></div>
   <button id="cabinet-return" type="button" hidden>‹ Return to the room</button>
 </main>
@@ -95,6 +97,6 @@
 <script src="booklet.js?v=37"></script>
 <script src="broadcast.js?v=37"></script>
 <script src="virtue-reader.js?v=50"></script>
-<script src="room.js?v=49"></script>
+<script src="room.js?v=51"></script>
 </body>
 </html>
