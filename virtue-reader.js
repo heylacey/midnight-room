@@ -20,8 +20,13 @@ const close=document.getElementById('virtue-close');
 // Three atlas images contain real photographed-style front-board art instead of CSS text.
 const coverFiles=['virtue-covers-1.webp','virtue-covers-2.webp','virtue-covers-3.webp'];
 const volumeNames=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
-const loveCover='virtue-love-cover.webp';
-const preloads=new Map([...coverFiles,loveCover,'virtue-open-paper.webp','virtue-books.webp'].map(src=>{const image=new Image();image.src=src;return [src,image];}));
+// The completed books have independent full-resolution artwork. Other
+// volumes retain their original atlas covers until their art is finished.
+const illustratedCovers={
+  Love:{src:'virtue-love-cover.webp',ratio:1122/1402},
+  Joy:{src:'virtue-joy-cover.webp',ratio:1122/1402}
+};
+const preloads=new Map([...coverFiles,...Object.values(illustratedCovers).map(c=>c.src),'virtue-open-paper.webp','virtue-books.webp'].map(src=>{const image=new Image();image.src=src;return [src,image];}));
 const edgePreload=new Image();edgePreload.src='virtue-page-edges.webp';
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let active=null,stage='shelf',width=340,height=493,depth=92,board=3,openScale=1;
@@ -60,7 +65,7 @@ function view(){
   return {width:r.width||window.innerWidth,height:r.height||window.innerHeight,left:r.left||0,top:r.top||0};
 }
 function coverSource(book){
-  return book.title==='Love'?loveCover:coverFiles[Math.floor(Math.max(0,volumeNames.indexOf(book.title))/3)];
+  return illustratedCovers[book.title]?.src??coverFiles[Math.floor(Math.max(0,volumeNames.indexOf(book.title))/3)];
 }
 async function prepareCover(book){
   // Do not show a plain colored front while the detailed art is decoding.
@@ -70,9 +75,9 @@ async function prepareCover(book){
 }
 function dimensions(){
   const v=view();
-  // Love's supplied artwork has its own native 1122:1402 aspect ratio.
-  // Keep the entire composition intact without stretching or cropping it.
-  const isLove=active.title==='Love',ratio=isLove?1122/1402:.69;
+  // Finished illustrated covers keep their native aspect ratio, without
+  // stretching or cropping the artwork. Atlas volumes retain their old shape.
+  const illustrated=illustratedCovers[active.title],ratio=illustrated?.ratio??.69;
   height=Math.max(100,Math.min(v.height*.77,v.width*.85/ratio,720));
   width=height*ratio;
   board=Math.max(2,Math.min(6,width*.009));
@@ -89,8 +94,8 @@ function dimensions(){
   carrier.style.setProperty('--spine-position',100*active.left/(1-frac)+'%');
   const coverIndex=Math.max(0,volumeNames.indexOf(active.title));
   carrier.style.setProperty('--cover-art',`url("${coverSource(active)}")`);
-  carrier.style.setProperty('--cover-size',isLove?'100% 100%':'300% 100%');
-  carrier.style.setProperty('--cover-position',isLove?'50%':(coverIndex%3)*50+'%');
+  carrier.style.setProperty('--cover-size',illustrated?'100% 100%':'300% 100%');
+  carrier.style.setProperty('--cover-position',illustrated?'50%':(coverIndex%3)*50+'%');
   carrier.style.setProperty('--cloth',active.color);
   carrier.style.setProperty('--ink',active.color);
 }
