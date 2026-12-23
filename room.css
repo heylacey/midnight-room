@@ -124,3 +124,13 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 
 #horse-action{z-index:3}
 #room.art-focused #horse-action,#room.tv-focused #horse-action,#room.book-selected #horse-action{display:none}
+
+/* Papa Rick's centered heirloom jar and a quiet, world-anchored invitation. */
+.cabinet-peppermint{position:absolute;left:37.05%;top:9.28%;width:25.9%;height:14.2%;object-fit:fill;pointer-events:none;filter:brightness(.95) saturate(.96) drop-shadow(1px 2px 1px #170c0788)}
+#peppermint-action{z-index:3}
+#room.art-focused #peppermint-action,#room.tv-focused #peppermint-action,#room.book-selected #peppermint-action,
+#room.art-focused #peppermint-note,#room.tv-focused #peppermint-note,#room.book-selected #peppermint-note{display:none}
+#peppermint-note{position:absolute;z-index:4;pointer-events:none;color:#fff1cb;font:italic 12px/1.32 Georgia,serif;letter-spacing:.015em;text-shadow:0 1px 2px #170c04,0 0 6px #170c04,0 0 12px #170c04;animation:peppermint-note-in .28s ease-out both}
+#peppermint-note[hidden]{display:none}
+@keyframes peppermint-note-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#peppermint-note{animation:none}}

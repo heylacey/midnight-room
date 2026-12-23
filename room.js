@@ -14,6 +14,7 @@ const moonButton=document.getElementById('moon-action');
 const flowerButton=document.getElementById('flower-action');
 const rabbitButton=document.getElementById('rabbit-action');
 const horseButton=document.getElementById('horse-action');
+const jarButton=document.getElementById('peppermint-action');
 const cabinetReturn=document.getElementById('cabinet-return');
 const bookReader=document.getElementById('virtue-reader');
 const bookTitles=['Love','Joy','Peace','Patience','Kindness','Goodness','Faithfulness','Gentleness','Self Control'];
@@ -28,6 +29,8 @@ const flowerRect={x:.194,y:.382,w:.164,h:.108};
 const rabbitRect={x:.447,y:.540,w:.134,h:.088};
 // All four poses share the same native-size canvas and floor line.
 const horseRect={x:.44,y:.361,w:.316,h:.134};
+// Native 400:500 canvas, centered on the first shelf and grounded at v=.2348.
+const jarRect={x:.3705,y:.0928,w:.259,h:.142};
 const cabinetView={centerV:.376,span:.555};
 let moonWanted=false,moonDustStarted=-1,onMoonChange=()=>{},moonLoaded=false;
 // Three taps within one and a half seconds unlock a tiny, repeatable secret.
@@ -157,6 +160,92 @@ function rearHorse(){
   next();
 }
 horseButton.addEventListener('click',rearHorse);
+// The uploaded .gif is actually one transparent PNG. Animate its real lid,
+// jar body and one of its own candy swirls instead of inventing a new jar.
+let jarLoaded=false,jarOpen=false,jarProgress=0,jarNoteVisible=false,jarFrame=0,jarRevision=0;
+let onJarChange=()=>{};
+const jarSprite=document.getElementById('shelf-peppermint-sprite'), jarCtx=jarSprite.getContext('2d',{alpha:true});
+const jarNote=document.getElementById('peppermint-note');
+let jarArt,jarLid,jarBody;
+function lidPath(ctx){
+  // Trace the lower edge of the lid around the dark green ribbon and daisy.
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(400,0);ctx.lineTo(400,236);
+  ctx.lineTo(332,236);ctx.lineTo(310,244);ctx.lineTo(290,246);ctx.lineTo(271,242);
+  ctx.lineTo(252,245);ctx.lineTo(230,249);ctx.lineTo(218,251);ctx.lineTo(0,251);ctx.closePath();
+}
+function paintJar(p){
+  if(!jarCtx||!jarLoaded)return;
+  jarCtx.clearRect(0,0,400,500);
+  if(p<=.001){jarCtx.drawImage(jarArt,0,0);}
+  else{
+    const ease=t=>Math.max(0,Math.min(1,t));
+    const lift=ease(p/.74),offer=ease((p-.28)/.72);
+    // A warm, shadowed glass mouth becomes visible under the lifted lid.
+    jarCtx.save();
+    jarCtx.globalAlpha=Math.min(1,lift*3);
+    const rim=jarCtx.createLinearGradient(0,227,0,265);
+    rim.addColorStop(0,'#e8bc7a');rim.addColorStop(.43,'#8b552d');rim.addColorStop(.74,'#f4d09c');rim.addColorStop(1,'#6e4429');
+    jarCtx.fillStyle=rim;jarCtx.beginPath();jarCtx.ellipse(199,245,111,17,0,0,Math.PI*2);jarCtx.fill();
+    const inside=jarCtx.createRadialGradient(201,243,7,199,243,100);
+    inside.addColorStop(0,'#22120b');inside.addColorStop(.62,'#53321b');inside.addColorStop(1,'#92704a');
+    jarCtx.fillStyle=inside;jarCtx.beginPath();jarCtx.ellipse(199,244,102,12,0,0,Math.PI*2);jarCtx.fill();
+    jarCtx.restore();
+    jarCtx.drawImage(jarBody,0,0);
+    // The independent lid rises and tips gently away, with no stretching.
+    jarCtx.save();jarCtx.translate(199-29*lift,245-60*lift);jarCtx.rotate(-.16*lift);jarCtx.drawImage(jarLid,-199,-245);jarCtx.restore();
+    // Offer one of the identical red-and-white peppermints from the artwork.
+    if(offer>0){
+      const x=199+102*offer,y=255-67*offer;
+      jarCtx.save();jarCtx.translate(x,y);jarCtx.rotate(.44*offer);
+      jarCtx.globalAlpha=Math.min(1,offer*5);
+      jarCtx.shadowColor='rgba(24,10,4,.5)';jarCtx.shadowBlur=4;jarCtx.shadowOffsetY=2;
+      jarCtx.fillStyle='#b87652';jarCtx.beginPath();jarCtx.ellipse(0,0,28,28,0,0,Math.PI*2);jarCtx.fill();
+      jarCtx.shadowColor='transparent';jarCtx.beginPath();jarCtx.ellipse(0,0,27,27,0,0,Math.PI*2);jarCtx.clip();
+      jarCtx.drawImage(jarArt,189,336,49,49,-28,-28,56,56);
+      jarCtx.restore();
+    }
+  }
+  jarRevision++;onJarChange();
+}
+function positionJarNote(anchor,r){
+  const visible=jarNoteVisible&&anchor&&!tvFocused&&!artFocused&&!bookReader.open&&anchor[0]>-20&&anchor[0]<r.width+20&&anchor[1]>=0&&anchor[1]<=r.height;
+  jarNote.hidden=!visible;
+  if(!visible)return;
+  const width=Math.min(142,Math.max(106,r.width*.16));
+  const right=anchor[0]+9, x=right+width<r.width-7?right:Math.max(7,anchor[0]-width-20);
+  Object.assign(jarNote.style,{left:x+'px',top:Math.max(12,Math.min(r.height-45,anchor[1]-16))+'px',width:width+'px'});
+}
+function loadPeppermint(){
+  if(!jarCtx)return;
+  jarArt=new Image();
+  jarArt.onload=()=>{
+    const make=()=>Object.assign(document.createElement('canvas'),{width:400,height:500});
+    jarLid=make();const l=jarLid.getContext('2d');l.save();lidPath(l);l.clip();l.drawImage(jarArt,0,0);l.restore();
+    jarBody=make();const b=jarBody.getContext('2d');b.drawImage(jarArt,0,0);
+    b.globalCompositeOperation='destination-out';lidPath(b);b.fill();b.globalCompositeOperation='source-over';
+    jarLoaded=true;paintJar(0);if(!room.classList.contains('ready'))resizeFallbackBooks();
+  };jarArt.onerror=()=>console.error('Midnight Room: peppermint jar unavailable');jarArt.src='peppermint-jar.png';
+}
+function togglePeppermint(){
+  if(!jarLoaded||tvFocused||artFocused||bookReader.open)return;
+  jarOpen=!jarOpen;
+  jarButton.setAttribute('aria-pressed',String(jarOpen));
+  jarButton.setAttribute('aria-label',jarOpen?'Close the peppermint jar':'Open the peppermint jar and offer a candy');
+  if(!jarOpen){jarNoteVisible=false;jarNote.hidden=true;}
+  cancelAnimationFrame(jarFrame);
+  const from=jarProgress,to=jarOpen?1:0,start=performance.now(),duration=jarOpen?850:650;
+  function tick(now){
+    const t=reduced.matches?1:Math.max(0,Math.min(1,(now-start)/duration)),e=t*t*(3-2*t);
+    jarProgress=from+(to-from)*e;
+    if(jarOpen&&jarProgress>=.86)jarNoteVisible=true;
+    paintJar(jarProgress);
+    if(!room.classList.contains('ready'))resizeFallbackBooks();
+    if(t<1)jarFrame=requestAnimationFrame(tick);else jarFrame=0;
+  }
+  if(reduced.matches)tick(start);else jarFrame=requestAnimationFrame(tick);
+}
+jarButton.addEventListener('click',togglePeppermint);
+
 const shelfLeft=document.querySelector('.cabinet-books'),shelfRight=document.querySelector('.cabinet-books-right');
 function selectSpine(index){
   removedSpine=index;
@@ -213,6 +302,9 @@ function resizeFallbackBooks(){
   place(rabbitButton,left+rabbitRect.x*w*scale,top+(rabbitRect.y-.025)*h*scale,rabbitRect.w*w*scale,(rabbitRect.h+.025)*h*scale);
   place(horseButton,left+.470*w*scale,top+.375*h*scale,.251*w*scale,.116*h*scale);
   horseButton.hidden=horseButton.hidden||!horseFramesReady;
+  place(jarButton,left+(jarRect.x+.024)*w*scale,top+(jarRect.y+jarRect.h*.18)*h*scale,(jarRect.w-.048)*w*scale,jarRect.h*.82*h*scale);
+  jarButton.hidden=jarButton.hidden||!jarLoaded;
+  positionJarNote([left+(jarRect.x+jarRect.w*.85)*w*scale,top+(jarRect.y+jarRect.h*.376)*h*scale],r);
   bookButtons.forEach((b,i)=>place(b,left+(shelf.x+shelf.w*spineEdges[i])*w*scale,top+shelf.y*h*scale,shelf.w*(spineEdges[i+1]-spineEdges[i])*w*scale,shelf.h*h*scale));
 }
 
@@ -404,6 +496,7 @@ function loadHorseFrames(){
   });
 }
 loadHorseFrames();
+loadPeppermint();
 const gl = canvas.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' });
 if (!gl) return;
 const vs = `#version 300 es
@@ -441,6 +534,8 @@ uniform sampler2D uMemoryFrame;
 uniform float uMemoryFrameReady;
 uniform sampler2D uHorse;
 uniform float uHorseReady;
+uniform sampler2D uPeppermint;
+uniform float uPeppermintReady;
 uniform sampler2D uBooks;
 uniform float uBooksReady;
 uniform vec2 uMissingSpine;
@@ -476,6 +571,8 @@ const vec2 MEMORY_SIZE=vec2(.177,.103);
 // the shelf above, and the deepest hooves rest at the shelf baseline.
 const vec2 HORSE_MIN=vec2(.440,.361);
 const vec2 HORSE_SIZE=vec2(.316,.134);
+const vec2 JAR_MIN=vec2(.3705,.0928);
+const vec2 JAR_SIZE=vec2(.259,.142);
 
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -862,6 +959,15 @@ void main(){
             c=mix(c,memory.rgb*vec3(.94,.91,.87),memory.a);
           }
         }
+        if(uPeppermintReady>.5){
+          vec2 juv=(uv-JAR_MIN)/JAR_SIZE;
+          vec2 foot=(uv-(JAR_MIN+JAR_SIZE*vec2(.50,.989)))*CABINET_SIZE;
+          c*=1.-.28*exp(-pow(foot.x/.096,2.)-pow(foot.y/.009,2.));
+          if(all(greaterThanEqual(juv,vec2(0.))) && all(lessThanEqual(juv,vec2(1.)))){
+            vec4 jar=texture(uPeppermint,juv);
+            c=mix(c,jar.rgb*vec3(.96,.92,.87),jar.a);
+          }
+        }
         // The book row is exactly registered to the second shelf in cabinet UVs.
         vec2 buv=(uv-vec2(.236,.2455))/vec2(.528,.1155);
         if(uBooksReady>.5 && all(greaterThanEqual(buv,vec2(0.))) && all(lessThanEqual(buv,vec2(1.)))){
@@ -1071,7 +1177,7 @@ function placeControl(button,points,r,ready){
   button.hidden=false;
   Object.assign(button.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
   // Exact quadrilateral hit polygons prevent neighboring spines from overlapping at oblique angles.
-  if(button.classList.contains('virtue-spine')||[moonButton,flowerButton,rabbitButton,horseButton].includes(button)){
+  if(button.classList.contains('virtue-spine')||[moonButton,flowerButton,rabbitButton,horseButton,jarButton].includes(button)){
     const polygon=[ps[0],ps[1],ps[3],ps[2]].map(([x,y])=>`${x-left}px ${y-top}px`).join(',');
     button.style.clipPath='polygon('+polygon+')';
   }
@@ -1098,9 +1204,11 @@ function updateControls(){
   placeControl(flowerButton,corners(flowerRect.x,flowerRect.y,flowerRect.x+flowerRect.w,flowerRect.y+flowerRect.h),r,shelfReady&&flowerLoaded);
   placeControl(rabbitButton,corners(rabbitRect.x,rabbitRect.y-.025,rabbitRect.x+rabbitRect.w,rabbitRect.y+rabbitRect.h),r,shelfReady&&rabbitLoaded);
   placeControl(horseButton,corners(.470,.375,.721,.491),r,shelfReady&&horseFramesReady);
+  placeControl(jarButton,corners(jarRect.x+.024,jarRect.y+jarRect.h*.18,jarRect.x+jarRect.w-.024,jarRect.y+jarRect.h),r,shelfReady&&jarLoaded);
+  positionJarNote(shelfReady?projectPoint(cabinetPoint(jarRect.x+jarRect.w*.85,jarRect.y+jarRect.h*.376),r):null,r);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,...bookButtons]){
+for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -1128,6 +1236,11 @@ function draw(){
     gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,horseTexture);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,horseSprite);
     gl.uniform1f(uHorseReady,1);uploadedHorseRevision=horseRevision;
+  }
+  if(jarRevision>0 && uploadedJarRevision!==jarRevision){
+    gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,jarTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,jarSprite);
+    gl.uniform1f(uPeppermintReady,1);uploadedJarRevision=jarRevision;
   }
   if(memoryRevision>0 && uploadedMemoryRevision!==memoryRevision){
     gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,memoryTexture);
@@ -1340,6 +1453,16 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 gl.uniform1i(gl.getUniformLocation(program,'uHorse'),11);gl.uniform1f(uHorseReady,0);
 onHorseChange=()=>schedule();
+const jarTexture=gl.createTexture(),uPeppermintReady=gl.getUniformLocation(program,'uPeppermintReady');
+let uploadedJarRevision=-1;
+gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,jarTexture);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.uniform1i(gl.getUniformLocation(program,'uPeppermint'),12);gl.uniform1f(uPeppermintReady,0);
+onJarChange=()=>schedule();
 // Re-upload only when the picture changes, rather than continuously rendering
 // the entire room during each four-second still.
 const memoryTexture=gl.createTexture(),uMemoryFrameReady=gl.getUniformLocation(program,'uMemoryFrameReady');
