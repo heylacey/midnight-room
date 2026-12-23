@@ -158,3 +158,17 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 #memory-close:focus-visible{outline:2px solid #ffe4a8;outline-offset:3px}
 @keyframes memory-dim{from{background:rgba(7,11,16,0)}to{background:rgba(7,11,16,.94)}}
 @media(prefers-reduced-motion:reduce){#memory-viewer::backdrop{animation:none}}
+
+/* Matching petal choreography in the non-WebGL view. */
+.cabinet-flower-petals,.cabinet-flower-orbit{position:absolute;inset:0;pointer-events:none}
+.cabinet-flower-petals{mix-blend-mode:screen}
+.cabinet-flower-petals i{position:absolute;left:var(--px);top:var(--py);width:29%;height:11.5%;border-radius:55% 65% 55% 65%;background:radial-gradient(ellipse,#fffbeecc 0%,#ffce6d99 32%,#f6a74722 61%,transparent 71%);opacity:0;transform:translate(-50%,-50%) rotate(var(--rotation))}
+#room.flower-dancing .cabinet-flower-petals .petal-alternate{animation:flower-petal-alternate 1.3s var(--phase) ease-in-out 2 both}
+#room.flower-dancing .cabinet-flower-petals .petal-chase{animation:flower-petal-chase 1.1s var(--chase) ease-in-out 1 both}
+@keyframes flower-petal-alternate{0%,100%{opacity:.06}50%{opacity:.9}}
+@keyframes flower-petal-chase{0%,100%{opacity:0}44%{opacity:1}}
+.cabinet-flower-orbit{inset:auto;left:50%;top:37.2%;width:83%;aspect-ratio:1;height:auto;transform:translate(-50%,-50%);opacity:0}
+.cabinet-flower-orbit i{position:absolute;left:var(--ox);top:var(--oy);width:5.4%;aspect-ratio:1;border-radius:50%;opacity:.65;background:radial-gradient(circle,#fffff1 0% 19%,#ffe2a4 34%,#f6b75355 60%,transparent 76%);transform:translate(-50%,-50%);box-shadow:0 0 4px #ffd98a}
+#room.flower-dancing .cabinet-flower-orbit{animation:flower-whirl 4.55s 2.65s linear both}
+@keyframes flower-whirl{0%{opacity:0;transform:translate(-50%,-50%) rotate(-75deg)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(580deg)}}
+@media(prefers-reduced-motion:reduce){#room.flower-dancing .cabinet-flower-petals i,#room.flower-dancing .cabinet-flower-orbit{animation:none;opacity:0}}
