@@ -50,11 +50,12 @@ const inspectRects={
     w:shelf.w*(spineEdges[i+1]-spineEdges[i]),h:shelf.h
   }]))
 };
-let inspectTarget=null;
+let inspectTarget=null,fallbackInspectX=0,fallbackInspectY=0;
 const pendingShelfGestures=new Set();
 function cancelShelfGestures(){for(const cancel of pendingShelfGestures)cancel();}
 function setInspection(key){
   inspectTarget=key;
+  fallbackInspectX=fallbackInspectY=0;room.classList.remove('fallback-looking');
   room.classList.toggle('inspecting',key!==null);
   if(key!==null)room.dataset.inspect=key;else delete room.dataset.inspect;
   cabinetReturn.textContent=key!==null?'‹ Step back':'‹ Return to the room';
@@ -447,7 +448,8 @@ function resizeFallbackBooks(){
     const u=rect?rect.x+rect.w*.5:.5,v=rect?rect.y+rect.h*.5:cabinetView.centerV;
     scale=rect?Math.min(r.width*.76/(w*rect.w),r.height*.72/(h*rect.h)):
                Math.min(r.width*.83/w,r.height*.88/(h*cabinetView.span));
-    const tx=r.width*.5-(left+w*u)*scale,ty=r.height*(rect ? .5 : .48)-(top+h*v)*scale;
+    const tx=r.width*.5-(left+w*u)*scale-(rect?fallbackInspectX*r.width*.21:0),
+          ty=r.height*(rect ? .5 : .48)-(top+h*v)*scale+(rect?fallbackInspectY*r.height*.17:0);
     fallback.style.setProperty('--cabinet-scale',scale);
     fallback.style.setProperty('--cabinet-x',tx+'px');fallback.style.setProperty('--cabinet-y',ty+'px');
     left=left*scale+tx;top=top*scale+ty;
@@ -487,6 +489,19 @@ const lampFallback=document.getElementById('fallback-lamp');
 const fallback=document.querySelector('.fallback');
 const fallbackArt=document.querySelector('.fallback-art');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+// The non-WebGL scene translates the same registered shelf and its hit areas.
+function fallbackShelfLook(x,y){
+  if(room.classList.contains('ready')||inspectTarget===null||bookReader.open||reduced.matches)return;
+  fallbackInspectX=Math.max(-1,Math.min(1,x));fallbackInspectY=Math.max(-1,Math.min(1,y));
+  room.classList.add('fallback-looking');resizeFallbackBooks();
+}
+room.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='touch'&&!e.buttons&&!room.classList.contains('ready')&&inspectTarget!==null){
+    const r=room.getBoundingClientRect();
+    fallbackShelfLook((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
+  }
+});
+room.addEventListener('pointerleave',()=>fallbackShelfLook(0,0));
 let lampWanted=false,onLampChange=()=>{},artFocused=false;
 function setArtFocus(value){
   artFocused=value;
@@ -1505,7 +1520,7 @@ function updateControls(){
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
 for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,memoryButton,...bookButtons]){
-  button.addEventListener('pointerenter',()=>{if(!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
+  button.addEventListener('pointerenter',()=>{if(inspectTarget===null&&!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
 function size(){
@@ -1580,7 +1595,14 @@ function frame(time){
   }else if(tvFocused){
     camera=closeTV();[yaw,pitch]=aimAtTV(camera);targetYaw=yaw;targetPitch=pitch;
   }else if(inspectTarget!==null){
-    camera=closeInspection(inspectTarget);[yaw,pitch]=aimAtInspection(camera,inspectTarget);targetYaw=yaw;targetPitch=pitch;
+    // Stay at the same inspection distance and rotate only the viewer's gaze.
+    camera=closeInspection(inspectTarget);
+    const limits=inspectionLookLimits();
+    targetYaw=clamp(targetYaw,-limits.yaw,limits.yaw);targetPitch=clamp(targetPitch,-limits.pitch,limits.pitch);
+    const ease=reduced.matches?1:1-Math.exp(-dt*10);
+    yaw+=(targetYaw-yaw)*ease;pitch+=(targetPitch-pitch)*ease;
+    cameraMoving=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)>.00012;
+    if(!cameraMoving){yaw=targetYaw;pitch=targetPitch;}
   }else if(cabinetFocused){
     camera=closeCabinet();[yaw,pitch]=aimAtCabinet(camera);targetYaw=yaw;targetPitch=pitch;
   }else if(artFocused){
@@ -1614,34 +1636,75 @@ function frame(time){
   draw();if(moving)raf=requestAnimationFrame(frame);else lastTime=0;
 }
 function schedule(){if(loaded&&!raf)raf=requestAnimationFrame(frame);}
-function setLook(x,y){if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight)return;targetYaw=clamp(x,-.37,.37);targetPitch=clamp(y,-.22,.22);schedule();}
+// A close-up uses a smaller range tied to the field of view; even portrait
+// phones can look around without moving the entire inspected object offscreen.
+function inspectionLookLimits(){
+  const r=room.getBoundingClientRect(),aspect=Math.max(.1,r.width/Math.max(1,r.height));
+  const ty=clamp(.79/aspect,.36,.64);
+  return {yaw:Math.min(.30,Math.atan(ty*aspect*.43)),pitch:Math.min(.19,Math.atan(ty*.34))};
+}
+function canLook(){
+  return !bookReader.open&&!artFocused&&!tvFocused&&!flight&&(!cabinetFocused||inspectTarget!==null);
+}
+function setLook(x,y){
+  if(!canLook())return;
+  const limit=inspectTarget!==null?inspectionLookLimits():{yaw:.37,pitch:.22};
+  targetYaw=clamp(x,-limit.yaw,limit.yaw);targetPitch=clamp(y,-limit.pitch,limit.pitch);schedule();
+}
 function center(){setLook(0,0);}
+let suppressInspectClickUntil=0;
+room.addEventListener('click',e=>{
+  if(inspectTarget!==null&&performance.now()<suppressInspectClickUntil){
+    e.preventDefault();e.stopImmediatePropagation();
+  }
+},true);
 room.addEventListener('pointermove',e=>{
-  if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
+  if(!canLook()||(inspectTarget===null&&e.target.closest?.('.scene-control')))return;
   const r=room.getBoundingClientRect();
+  if(!r.width||!r.height)return;
   if(e.pointerType==='touch'||drag){
     if(!drag||drag.id!==e.pointerId)return;
-    setLook(drag.yaw-(e.clientX-drag.x)*.0023,drag.pitch+(e.clientY-drag.y)*.0023);
-  } else if(!reduced.matches){setLook(((e.clientX-r.left)/r.width*2-1)*.37,(1-(e.clientY-r.top)/r.height*2)*.22);}
-});
-room.addEventListener('pointerdown',e=>{
-  if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight||e.target.closest?.('.scene-control'))return;
-  if(e.pointerType==='touch'||e.pointerType==='pen'){
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:targetYaw,pitch:targetPitch};
-    room.setPointerCapture(e.pointerId);
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(drag.pending){
+      if(Math.hypot(dx,dy)<8)return; // A tap still reaches the shelf button.
+      drag.pending=false;cancelShelfGestures();room.setPointerCapture(e.pointerId);
+    }
+    const limit=inspectTarget!==null?inspectionLookLimits():null;
+    if(limit){
+      suppressInspectClickUntil=performance.now()+400;
+      setLook(drag.yaw-dx*limit.yaw*2/Math.max(1,r.width*.65),
+              drag.pitch+dy*limit.pitch*2/Math.max(1,r.height*.65));
+    }else setLook(drag.yaw-dx*.0023,drag.pitch+dy*.0023);
+  }else if(!e.buttons&&!reduced.matches){
+    const limit=inspectTarget!==null?inspectionLookLimits():{yaw:.37,pitch:.22};
+    setLook(((e.clientX-r.left)/r.width*2-1)*limit.yaw,(1-(e.clientY-r.top)/r.height*2)*limit.pitch);
   }
 });
-for(const type of ['pointerup','pointercancel','lostpointercapture'])room.addEventListener(type,()=>{drag=null;});
-room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&!bookReader.open&&!cabinetFocused&&!artFocused&&!tvFocused&&!flight)center();});
+room.addEventListener('pointerdown',e=>{
+  if(!canLook())return;
+  const inspecting=inspectTarget!==null;
+  if(!inspecting&&e.target.closest?.('.scene-control'))return;
+  // Stop easing at the exact projected hit position when the user presses.
+  if(inspecting){targetYaw=yaw;targetPitch=pitch;suppressInspectClickUntil=0;}
+  if(e.pointerType==='touch'||e.pointerType==='pen'){
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:targetYaw,pitch:targetPitch,pending:inspecting};
+    if(!inspecting)room.setPointerCapture(e.pointerId);
+  }
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])room.addEventListener(type,()=>{
+  if(drag&&inspectTarget!==null&&!drag.pending)suppressInspectClickUntil=performance.now()+400;
+  drag=null;
+});
+room.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!drag&&canLook())center();});
 room.addEventListener('keydown',e=>{
-  if(bookReader.open||cabinetFocused||artFocused||tvFocused||flight)return;
-  const step=.09;
+  if(!canLook())return;
+  const step=inspectTarget!==null ? .045 : .09;
   switch(e.key){
     case 'ArrowLeft':setLook(targetYaw-step,targetPitch);break;
     case 'ArrowRight':setLook(targetYaw+step,targetPitch);break;
     case 'ArrowUp':setLook(targetYaw,targetPitch+step);break;
     case 'ArrowDown':setLook(targetYaw,targetPitch-step);break;
-    case 'Home':case 'Escape':center();break;
+    case 'Home':case 'Escape':if(inspectTarget!==null)return;center();break;
     default:return;
   }
   e.preventDefault();

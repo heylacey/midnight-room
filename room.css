@@ -60,6 +60,8 @@ body.keyboard-navigation #room:focus-visible::after{bottom:14px}
 .virtue-spine{pointer-events:auto}
 #room.art-focused #cabinet-action,#room.tv-focused #cabinet-action,#room.art-focused #virtue-spines,#room.tv-focused #virtue-spines,#room.cabinet-focused #art-action,#room.cabinet-focused #lamp-action,#room.cabinet-focused #tv-action{display:none}
 #room:not(.ready).cabinet-focused .fallback{transform:translate(var(--cabinet-x,0),var(--cabinet-y,0)) scale(var(--cabinet-scale,1))}
+#room:not(.ready).inspecting.fallback-looking .fallback{transition:none}
+#room.inspecting .scene-control{touch-action:none}
 #cabinet-return{position:absolute;z-index:4;left:50%;bottom:3%;transform:translateX(-50%);padding:9px 14px;border:1px solid #c7a56680;border-radius:2px;background:#101b24d9;color:#f3dfb7;font:500 14px Georgia,serif;cursor:pointer;touch-action:manipulation}
 #cabinet-return[hidden]{display:none}
 #cabinet-return:focus-visible{outline:2px solid #ffe4a8;outline-offset:3px}
