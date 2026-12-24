@@ -570,7 +570,7 @@ const lampFallback=document.getElementById('fallback-lamp');
 const fallback=document.querySelector('.fallback');
 const fallbackArt=document.querySelector('.fallback-art');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-// On non-WebGL devices show the untouched photograph, never a whole-photo pan.
+// The original, completely still suitcase artwork also works without WebGL.
 bindShelfGesture(suitcaseButton,'suitcase',null);
 function suitcaseFallbackLoaded(){suitcaseFallbackReady=true;resizeFallbackBooks();}
 suitcaseBaseImage.addEventListener('load',suitcaseFallbackLoaded);
@@ -812,7 +812,6 @@ uniform sampler2D uHorse;
 uniform float uHorseReady;
 uniform sampler2D uSuitcase;
 uniform float uSuitcaseReady;
-uniform float uSuitcaseTime;
 uniform sampler2D uPeppermint;
 uniform float uPeppermintReady;
 uniform sampler2D uBooks;
@@ -859,145 +858,6 @@ const vec2 JAR_MIN=vec2(.402875,.1283);
 const vec2 JAR_SIZE=vec2(.19425,.1065);
 
 
-
-// Five individually choreographed, living snapshots. All coordinates below
-// are landmarks in Papa Rick's actual 2048x1536 photograph. No image-wide
-// crop, zoom, drift, exposure animation or translation is applied. Only the
-// subjects' eyes, expressions, heads, shoulders, hand and horse move.
-float localMask(vec2 p,vec2 center,vec2 radii){
-  float d=length((p-center)/radii);
-  return 1.-smoothstep(.32,1.,d);
-}
-vec2 localMove(vec2 p,vec2 center,vec2 radii,vec2 travel){
-  return p-travel*localMask(p,center,radii);
-}
-vec2 localTurn(vec2 p,vec2 pivot,vec2 center,vec2 radii,float angle,vec2 travel){
-  float m=localMask(p,center,radii);
-  float a=-angle*m;
-  vec2 d=p-pivot;
-  return pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*d-travel*m;
-}
-// A quick close and slightly slower reopen, on independent clocks.
-float blinkAt(float seconds,float period,float offset){
-  float age=mod(seconds+offset,period);
-  return smoothstep(0.,.105,age)*(1.-smoothstep(.15,.35,age));
-}
-// Eyelid contraction maps the original eye onto a narrower slit. The skin
-// above and below stretches down/up to it, not the entire portrait. The
-// rotated eye coordinates respect the angle of each individual print.
-vec2 eyelid(vec2 p,vec2 center,vec2 radii,float angle,float amount){
-  vec2 d=p-center;
-  mat2 rot=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
-  vec2 v=transpose(rot)*d;
-  float horizontal=1.-smoothstep(.56,1.,abs(v.x)/radii.x);
-  float close=clamp(amount*horizontal,0.,1.);
-  float extent=radii.y*2.55;
-  if(close<=0.001||abs(v.y)>=extent)return p;
-  float halfEye=radii.y;
-  float halfNew=halfEye*mix(1.,.17,close);
-  // Slightly lowered center line mimics a descending upper eyelid.
-  float centerLine=halfEye*.25*close;
-  float y=v.y-centerLine;
-  float mapped;
-  if(y<-halfNew){
-    mapped=mix(-extent,-halfEye,clamp((v.y+extent)/(extent+centerLine-halfNew),0.,1.));
-  }else if(y>halfNew){
-    mapped=mix(halfEye,extent,clamp((v.y-centerLine-halfNew)/(extent-centerLine-halfNew),0.,1.));
-  }else{
-    mapped=y*halfEye/max(.1,halfNew);
-  }
-  return center+rot*vec2(v.x,mapped);
-}
-vec2 smileCorners(vec2 p,vec2 left,vec2 right,float smile,float size){
-  p=localMove(p,left,vec2(size,size*.82),vec2(-3.0,-5.5)*smile);
-  p=localMove(p,right,vec2(size,size*.82),vec2(3.0,-5.5)*smile);
-  return p;
-}
-vec4 livingPhoto(vec2 p,vec2 tl,vec2 tr,vec2 bl,float period,float phase,int scene){
-  mat2 basis=mat2(tr-tl,bl-tl);
-  vec2 q=inverse(basis)*(p-tl);
-  float edge=min(min(q.x,q.y),min(1.-q.x,1.-q.y));
-  if(edge<=.004)return vec4(0.);
-  float t=uSuitcaseTime*6.2831853/period+phase;
-  float seconds=uSuitcaseTime;
-  vec2 d=p;
-  if(scene==0){
-    // Childhood portrait: tiny head tilt, a bigger grin and a soft blink.
-    d=localTurn(d,vec2(529.,886.),vec2(522.,778.),vec2(146.,169.),.028*sin(t),vec2(4.5*sin(t+.7),2.5*cos(t)));
-    float b=blinkAt(seconds,4.9,1.07);
-    d=eyelid(d,vec2(478.,798.),vec2(24.,7.0),-.24,b);
-    d=eyelid(d,vec2(548.,779.),vec2(24.,7.0),-.24,b);
-    d=smileCorners(d,vec2(493.,850.),vec2(568.,825.),.5+.5*sin(t-.5),29.);
-  }else if(scene==1){
-    // A shared moment: the child brightens into a smile; Papa Rick blinks
-    // behind his glasses and subtly turns his head toward the child.
-    d=localTurn(d,vec2(924.,983.),vec2(926.,870.),vec2(105.,145.),.027*sin(t+.6),vec2(3.8*sin(t),2.1*cos(t)));
-    d=localTurn(d,vec2(1097.,972.),vec2(1092.,817.),vec2(112.,162.),.023*sin(t-1.),vec2(3.9*sin(t-.6),3.1*cos(t+.2)));
-    float bc=blinkAt(seconds,5.15,.5),br=blinkAt(seconds,6.4,2.3);
-    d=eyelid(d,vec2(890.,870.),vec2(19.,7.5),-.01,bc);
-    d=eyelid(d,vec2(954.,870.),vec2(19.,7.5),.02,bc);
-    d=smileCorners(d,vec2(897.,922.),vec2(944.,920.),.72+.37*sin(t+.8),22.);
-    d=eyelid(d,vec2(1047.,816.),vec2(18.,6.5),-.08,br);
-    d=eyelid(d,vec2(1121.,810.),vec2(19.,6.5),-.12,br);
-    d=localMove(d,vec2(1091.,904.),vec2(52.,37.),vec2(0.,-2.5*(.5+.5*sin(t-.9))));
-  }else if(scene==2){
-    // Young adult portrait: straighten ever so slightly, blink and half-smile.
-    d=localTurn(d,vec2(1516.,934.),vec2(1535.,787.),vec2(128.,176.),.025*sin(t+.8),vec2(4.*sin(t),2.6*cos(t)));
-    float b=blinkAt(seconds,5.7,3.07);
-    d=eyelid(d,vec2(1494.,778.),vec2(24.,7.8),.16,b);
-    d=eyelid(d,vec2(1566.,791.),vec2(24.,7.8),.17,b);
-    d=smileCorners(d,vec2(1490.,863.),vec2(1558.,875.),.5+.5*sin(t-.2),27.);
-  }else if(scene==3){
-    // Out in the field: horse gently nods and flicks an ear; Papa Rick's
-    // shoulder and resting hand move while the pasture stays put.
-    d=localTurn(d,vec2(550.,1134.),vec2(596.,1099.),vec2(104.,111.),.048*sin(t+.5),vec2(6.*sin(t),4.*cos(t)));
-    d=localTurn(d,vec2(560.,1059.),vec2(557.,1038.),vec2(32.,36.),.17*sin(t*2.0),vec2(2.*sin(t*2.0),0.));
-    d=eyelid(d,vec2(598.,1076.),vec2(15.,6.),.08,blinkAt(seconds,5.5,1.6));
-    d=localTurn(d,vec2(346.,1176.),vec2(341.,1128.),vec2(43.,57.),.035*sin(t-.8),vec2(2.2*sin(t-.7),1.5*cos(t)));
-    d=localMove(d,vec2(409.,1125.),vec2(36.,30.),vec2(0.,3.8*sin(t-.3)));
-  }else{
-    // Papa Rick at a gathering: a little nod and the raised hand gives an
-    // affectionate small wave, with all other people and scenery fixed.
-    d=localTurn(d,vec2(1491.,1204.),vec2(1492.,1135.),vec2(60.,80.),.035*sin(t+.4),vec2(3.2*sin(t),2.1*cos(t)));
-    float b=blinkAt(seconds,5.95,2.7);
-    d=eyelid(d,vec2(1471.,1132.),vec2(13.,5.),.16,b);
-    d=eyelid(d,vec2(1508.,1139.),vec2(13.,5.),.13,b);
-    d=smileCorners(d,vec2(1469.,1164.),vec2(1507.,1171.),.37+.32*sin(t),16.);
-    d=localTurn(d,vec2(1540.,1223.),vec2(1544.,1202.),vec2(36.,54.),.09*sin(t+.5),vec2(2.5*sin(t),1.9*cos(t)));
-  }
-  // Fade only the displacement near the print edges; outside each local
-  // influence the source UV is exactly the original pixel.
-  d=mix(p,d,smoothstep(.004,.055,edge));
-  return vec4(texture(uSuitcase,d/vec2(2048.,1536.)).rgb,1.);
-}
-vec4 suitcasePicture(vec2 uv){
-  vec4 base=texture(uSuitcase,uv);
-  if(uSuitcaseTime<0.||base.a<.5)return base;
-  vec2 p=uv*vec2(2048.,1536.);
-  if(p.y<592.||p.y>1360.)return base;
-  vec4 photo=vec4(0.);
-  if(p.x>339.&&p.x<708.&&p.y>599.&&p.y<991. ){
-    photo=livingPhoto(p,vec2(340.,667.),vec2(633.,600.),vec2(412.,990.),6.1,0.28,0);
-    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
-  }
-  if(p.x>778.&&p.x<1271.&&p.y>627.&&p.y<1104. ){
-    photo=livingPhoto(p,vec2(808.,628.),vec2(1270.,659.),vec2(779.,1073.),7.5,1.65,1);
-    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
-  }
-  if(p.x>1367.&&p.x<1706.&&p.y>605.&&p.y<999. ){
-    photo=livingPhoto(p,vec2(1424.,606.),vec2(1705.,656.),vec2(1368.,949.),6.8,2.1,2);
-    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
-  }
-  if(p.x>276.&&p.x<702.&&p.y>1002.&&p.y<1329. ){
-    photo=livingPhoto(p,vec2(277.,1057.),vec2(664.,1003.),vec2(312.,1328.),5.4,0.83,3);
-    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
-  }
-  if(p.x>1328.&&p.x<1758.&&p.y>992.&&p.y<1355. ){
-    photo=livingPhoto(p,vec2(1388.,993.),vec2(1757.,1073.),vec2(1329.,1276.),6.4,3.15,4);
-    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
-  }
-  return base;
-}
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
 float noise(vec2 p){
@@ -1512,7 +1372,7 @@ void main(){
           c*=1.-.35*max(exp(-pow(leftFoot.x/.014,2.)-pow(leftFoot.y/.003,2.)),
             exp(-pow(rightFoot.x/.014,2.)-pow(rightFoot.y/.003,2.)));
           if(all(greaterThanEqual(suv,vec2(0.)))&&all(lessThanEqual(suv,vec2(1.)))){
-            vec4 suitcase=suitcasePicture(suv);
+            vec4 suitcase=texture(uSuitcase,suv);
             c=mix(c,suitcase.rgb*vec3(.94,.91,.87),suitcase.a);
           }
         }
@@ -1840,7 +1700,6 @@ function draw(){
   gl.uniform1f(uMoonShake,!reduced.matches&&dustAge>0&&dustAge<.92?dustAge:0);
   const now=performance.now(),flowerAge=flowerStarted<0?-1:(now-flowerStarted)/1000;
   const rabbitAge=rabbitStarted<0?-1:(now-rabbitStarted)/1000;
-  gl.uniform1f(uSuitcaseTime,reduced.matches?-1:now/1000);
   gl.uniform1f(uFlowerLevel,flowerLevel);
   gl.uniform1f(uFlowerAge,flowerStarted<0||reduced.matches?3:Math.min(flowerAge,3));
   const flowerPatternAge=flowerPatternStarted<0?-1:(now-flowerPatternStarted)/1000;
@@ -2117,18 +1976,7 @@ function loadShelfOrnament(unit,name,src,onReady){
   img.onerror=()=>console.error('Midnight Room: '+src+' unavailable');
   img.src=src;
 }
-const uSuitcaseTime=gl.getUniformLocation(program,'uSuitcaseTime');
-gl.uniform1f(uSuitcaseTime,reduced.matches?-1:0);
 loadShelfOrnament(14,'uSuitcase','papa-rick-suitcase.webp',()=>{suitcaseLoaded=true;});
-// Throttle the room when still: small photos need fewer refreshes at a
-// distance, while the close-up has almost video-like cadence. Hidden
-// tabs, TV/book views and reduced-motion preferences stay idle.
-function suitcaseClock(){
-  if(suitcaseLoaded&&loaded&&!suitcaseButton.hidden&&!document.hidden&&
-     !reduced.matches&&!tvFocused&&!artFocused&&!bookReader.open)schedule();
-  setTimeout(suitcaseClock,cabinetFocused?42:125);
-}
-setTimeout(suitcaseClock,125);
 reduced.addEventListener?.('change',()=>schedule());
 loadShelfOrnament(13,'uChair','cozy-chair-tabby.webp',()=>{catLoaded=true;});
 loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});

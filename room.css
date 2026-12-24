@@ -175,8 +175,7 @@ body.keyboard-navigation #room:focus-visible::after{bottom:14px}
   #room.flower-patterning .cabinet-flower-petals i{animation:none;opacity:0}
 }
 
-/* Miniature suitcase, anchored to the top shelf. The non-WebGL
-   fallback preserves the still prints; the scene shader animates faces. */
+/* Miniature suitcase, anchored to the top shelf, with still photographs. */
 .cabinet-suitcase{position:absolute;left:18.5%;top:18.065%;width:16.5%;height:5.415%;pointer-events:none;filter:brightness(.94) saturate(.97) drop-shadow(1px 1px 1px #170c0788)}
 .cabinet-suitcase>img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
 #suitcase-action{z-index:3}
