@@ -116,7 +116,7 @@ const horseRect={x:.44,y:.361,w:.316,h:.134};
 const jarRect={x:.402875,y:.1283,w:.19425,h:.1065};
 // The original 4:3 transparent suitcase fits left of the peppermint jar,
 // with the two brass feet on the same shelf baseline.
-const suitcaseRect={x:.0955,y:.1219,w:.344,h:.1129};
+const suitcaseRect={x:.185,y:.18065,w:.165,h:.05415};
 const cabinetView={centerV:.376,span:.555};
 // Cabinet objects have persistent world-registered inspection bounds. The
 // camera moves in the same room, rather than scaling an object into a popup.
@@ -570,23 +570,7 @@ const lampFallback=document.getElementById('fallback-lamp');
 const fallback=document.querySelector('.fallback');
 const fallbackArt=document.querySelector('.fallback-art');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-// On non-WebGL devices animate the same five photographs inside fixed clips.
-// No parts of the leather case, paper borders, tree or lettering are replaced.
-const suitcasePhotoPolygons=[[[[340, 667], [633, 600], [707, 924], [412, 990]], 6.1, 0.28], [[[808, 628], [1270, 659], [1240, 1103], [779, 1073]], 7.5, 1.65], [[[1424, 606], [1705, 656], [1644, 998], [1368, 949]], 6.8, 2.1], [[[277, 1057], [664, 1003], [701, 1272], [312, 1328]], 5.4, 0.83], [[[1388, 993], [1757, 1073], [1697, 1354], [1329, 1276]], 6.4, 3.15]];
-const suitcaseFallback=document.querySelector('.cabinet-suitcase');
-for(const [points,period,phase] of suitcasePhotoPolygons){
-  const clip=document.createElement('span'),im=new Image();
-  clip.className='suitcase-photo-clip';
-  const pct=([x,y])=>[x/2048*100,y/1536*100];
-  const corners=points.map(pct);
-  clip.style.clipPath='polygon('+corners.map(([x,y])=>x+'% '+y+'%').join(',')+')';
-  const center=corners.reduce((r,p)=>[r[0]+p[0]/4,r[1]+p[1]/4],[0,0]);
-  im.alt='';im.src='papa-rick-suitcase.webp';
-  im.style.transformOrigin=center[0]+'% '+center[1]+'%';
-  im.style.setProperty('--photo-period',period+'s');
-  im.style.setProperty('--photo-delay',(-phase)+'s');
-  clip.append(im);suitcaseFallback.append(clip);
-}
+// On non-WebGL devices show the untouched photograph, never a whole-photo pan.
 bindShelfGesture(suitcaseButton,'suitcase',null);
 function suitcaseFallbackLoaded(){suitcaseFallbackReady=true;resizeFallbackBooks();}
 suitcaseBaseImage.addEventListener('load',suitcaseFallbackLoaded);
@@ -869,19 +853,65 @@ const vec2 MEMORY_SIZE=vec2(.177,.103);
 // the shelf above, and the deepest hooves rest at the shelf baseline.
 const vec2 HORSE_MIN=vec2(.440,.361);
 const vec2 HORSE_SIZE=vec2(.316,.134);
-const vec2 SUITCASE_MIN=vec2(.0955,.1219);
-const vec2 SUITCASE_SIZE=vec2(.344,.1129);
+const vec2 SUITCASE_MIN=vec2(.185,.18065);
+const vec2 SUITCASE_SIZE=vec2(.165,.05415);
 const vec2 JAR_MIN=vec2(.402875,.1283);
 const vec2 JAR_SIZE=vec2(.19425,.1065);
 
 
 
-// Animate only the printed photographic interiors of the original suitcase.
-// A slight push-in and individually phased portrait/horse movements mimic
-// little home movies; no generated faces, video files, or altered paper.
-vec2 photoRegion(vec2 q, vec2 center, vec2 radii, vec2 movement){
-  vec2 d=(q-center)/radii;
-  return movement*exp(-dot(d,d)*1.7);
+// Five individually choreographed, living snapshots. All coordinates below
+// are landmarks in Papa Rick's actual 2048x1536 photograph. No image-wide
+// crop, zoom, drift, exposure animation or translation is applied. Only the
+// subjects' eyes, expressions, heads, shoulders, hand and horse move.
+float localMask(vec2 p,vec2 center,vec2 radii){
+  float d=length((p-center)/radii);
+  return 1.-smoothstep(.32,1.,d);
+}
+vec2 localMove(vec2 p,vec2 center,vec2 radii,vec2 travel){
+  return p-travel*localMask(p,center,radii);
+}
+vec2 localTurn(vec2 p,vec2 pivot,vec2 center,vec2 radii,float angle,vec2 travel){
+  float m=localMask(p,center,radii);
+  float a=-angle*m;
+  vec2 d=p-pivot;
+  return pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*d-travel*m;
+}
+// A quick close and slightly slower reopen, on independent clocks.
+float blinkAt(float seconds,float period,float offset){
+  float age=mod(seconds+offset,period);
+  return smoothstep(0.,.105,age)*(1.-smoothstep(.15,.35,age));
+}
+// Eyelid contraction maps the original eye onto a narrower slit. The skin
+// above and below stretches down/up to it, not the entire portrait. The
+// rotated eye coordinates respect the angle of each individual print.
+vec2 eyelid(vec2 p,vec2 center,vec2 radii,float angle,float amount){
+  vec2 d=p-center;
+  mat2 rot=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+  vec2 v=transpose(rot)*d;
+  float horizontal=1.-smoothstep(.56,1.,abs(v.x)/radii.x);
+  float close=clamp(amount*horizontal,0.,1.);
+  float extent=radii.y*2.55;
+  if(close<=0.001||abs(v.y)>=extent)return p;
+  float halfEye=radii.y;
+  float halfNew=halfEye*mix(1.,.17,close);
+  // Slightly lowered center line mimics a descending upper eyelid.
+  float centerLine=halfEye*.25*close;
+  float y=v.y-centerLine;
+  float mapped;
+  if(y<-halfNew){
+    mapped=mix(-extent,-halfEye,clamp((v.y+extent)/(extent+centerLine-halfNew),0.,1.));
+  }else if(y>halfNew){
+    mapped=mix(halfEye,extent,clamp((v.y-centerLine-halfNew)/(extent-centerLine-halfNew),0.,1.));
+  }else{
+    mapped=y*halfEye/max(.1,halfNew);
+  }
+  return center+rot*vec2(v.x,mapped);
+}
+vec2 smileCorners(vec2 p,vec2 left,vec2 right,float smile,float size){
+  p=localMove(p,left,vec2(size,size*.82),vec2(-3.0,-5.5)*smile);
+  p=localMove(p,right,vec2(size,size*.82),vec2(3.0,-5.5)*smile);
+  return p;
 }
 vec4 livingPhoto(vec2 p,vec2 tl,vec2 tr,vec2 bl,float period,float phase,int scene){
   mat2 basis=mat2(tr-tl,bl-tl);
@@ -889,32 +919,56 @@ vec4 livingPhoto(vec2 p,vec2 tl,vec2 tr,vec2 bl,float period,float phase,int sce
   float edge=min(min(q.x,q.y),min(1.-q.x,1.-q.y));
   if(edge<=.004)return vec4(0.);
   float t=uSuitcaseTime*6.2831853/period+phase;
-  float push=.061+.025*sin(t);
-  vec2 sampleQ=.5+(q-.5)*(1.-push)+vec2(.016*sin(t+.7),.012*cos(t-.5));
-  float tilt=.011*sin(t+.9);
-  sampleQ+=tilt*vec2(.5-q.y,q.x-.5);
-  // Deformations are deliberately small and softly local; faces retain their
-  // original details and the horse makes a tiny, independent head movement.
+  float seconds=uSuitcaseTime;
+  vec2 d=p;
   if(scene==0){
-    sampleQ+=photoRegion(q,vec2(.51,.48),vec2(.38,.42),vec2(.014*sin(t+.9),.009*cos(t)));
+    // Childhood portrait: tiny head tilt, a bigger grin and a soft blink.
+    d=localTurn(d,vec2(529.,886.),vec2(522.,778.),vec2(146.,169.),.028*sin(t),vec2(4.5*sin(t+.7),2.5*cos(t)));
+    float b=blinkAt(seconds,4.9,1.07);
+    d=eyelid(d,vec2(478.,798.),vec2(24.,7.0),-.24,b);
+    d=eyelid(d,vec2(548.,779.),vec2(24.,7.0),-.24,b);
+    d=smileCorners(d,vec2(493.,850.),vec2(568.,825.),.5+.5*sin(t-.5),29.);
   }else if(scene==1){
-    sampleQ+=photoRegion(q,vec2(.29,.58),vec2(.27,.35),vec2(.010*sin(t+1.4),.013*cos(t+.3)));
-    sampleQ+=photoRegion(q,vec2(.67,.51),vec2(.29,.38),vec2(.010*sin(t-.7),.009*sin(t+.6)));
+    // A shared moment: the child brightens into a smile; Papa Rick blinks
+    // behind his glasses and subtly turns his head toward the child.
+    d=localTurn(d,vec2(924.,983.),vec2(926.,870.),vec2(105.,145.),.027*sin(t+.6),vec2(3.8*sin(t),2.1*cos(t)));
+    d=localTurn(d,vec2(1097.,972.),vec2(1092.,817.),vec2(112.,162.),.023*sin(t-1.),vec2(3.9*sin(t-.6),3.1*cos(t+.2)));
+    float bc=blinkAt(seconds,5.15,.5),br=blinkAt(seconds,6.4,2.3);
+    d=eyelid(d,vec2(890.,870.),vec2(19.,7.5),-.01,bc);
+    d=eyelid(d,vec2(954.,870.),vec2(19.,7.5),.02,bc);
+    d=smileCorners(d,vec2(897.,922.),vec2(944.,920.),.72+.37*sin(t+.8),22.);
+    d=eyelid(d,vec2(1047.,816.),vec2(18.,6.5),-.08,br);
+    d=eyelid(d,vec2(1121.,810.),vec2(19.,6.5),-.12,br);
+    d=localMove(d,vec2(1091.,904.),vec2(52.,37.),vec2(0.,-2.5*(.5+.5*sin(t-.9))));
   }else if(scene==2){
-    sampleQ+=photoRegion(q,vec2(.50,.48),vec2(.39,.46),vec2(.013*cos(t+.6),.009*sin(t)));
+    // Young adult portrait: straighten ever so slightly, blink and half-smile.
+    d=localTurn(d,vec2(1516.,934.),vec2(1535.,787.),vec2(128.,176.),.025*sin(t+.8),vec2(4.*sin(t),2.6*cos(t)));
+    float b=blinkAt(seconds,5.7,3.07);
+    d=eyelid(d,vec2(1494.,778.),vec2(24.,7.8),.16,b);
+    d=eyelid(d,vec2(1566.,791.),vec2(24.,7.8),.17,b);
+    d=smileCorners(d,vec2(1490.,863.),vec2(1558.,875.),.5+.5*sin(t-.2),27.);
   }else if(scene==3){
-    sampleQ+=photoRegion(q,vec2(.78,.39),vec2(.30,.37),vec2(.027*sin(t+.5),.017*cos(t+.7)));
-    sampleQ+=photoRegion(q,vec2(.19,.59),vec2(.22,.39),vec2(.010*cos(t),.009*sin(t+1.)));
+    // Out in the field: horse gently nods and flicks an ear; Papa Rick's
+    // shoulder and resting hand move while the pasture stays put.
+    d=localTurn(d,vec2(550.,1134.),vec2(596.,1099.),vec2(104.,111.),.048*sin(t+.5),vec2(6.*sin(t),4.*cos(t)));
+    d=localTurn(d,vec2(560.,1059.),vec2(557.,1038.),vec2(32.,36.),.17*sin(t*2.0),vec2(2.*sin(t*2.0),0.));
+    d=eyelid(d,vec2(598.,1076.),vec2(15.,6.),.08,blinkAt(seconds,5.5,1.6));
+    d=localTurn(d,vec2(346.,1176.),vec2(341.,1128.),vec2(43.,57.),.035*sin(t-.8),vec2(2.2*sin(t-.7),1.5*cos(t)));
+    d=localMove(d,vec2(409.,1125.),vec2(36.,30.),vec2(0.,3.8*sin(t-.3)));
   }else{
-    sampleQ+=photoRegion(q,vec2(.44,.54),vec2(.32,.40),vec2(.011*sin(t+.4),.013*cos(t)));
-    sampleQ+=photoRegion(q,vec2(.59,.22),vec2(.25,.24),vec2(.019*cos(t+.8),.014*sin(t-.6)));
+    // Papa Rick at a gathering: a little nod and the raised hand gives an
+    // affectionate small wave, with all other people and scenery fixed.
+    d=localTurn(d,vec2(1491.,1204.),vec2(1492.,1135.),vec2(60.,80.),.035*sin(t+.4),vec2(3.2*sin(t),2.1*cos(t)));
+    float b=blinkAt(seconds,5.95,2.7);
+    d=eyelid(d,vec2(1471.,1132.),vec2(13.,5.),.16,b);
+    d=eyelid(d,vec2(1508.,1139.),vec2(13.,5.),.13,b);
+    d=smileCorners(d,vec2(1469.,1164.),vec2(1507.,1171.),.37+.32*sin(t),16.);
+    d=localTurn(d,vec2(1540.,1223.),vec2(1544.,1202.),vec2(36.,54.),.09*sin(t+.5),vec2(2.5*sin(t),1.9*cos(t)));
   }
-  sampleQ=clamp(sampleQ,vec2(.014),vec2(.986));
-  vec2 sampleUV=(tl+basis*sampleQ)/vec2(2048.,1536.);
-  vec3 img=texture(uSuitcase,sampleUV).rgb;
-  // A very subtle film exposure variation, never a flash or glitch.
-  img*=1.+.013*sin(t*2.3+phase)+.006*sin(t*5.1);
-  return vec4(img,smoothstep(.004,.028,edge));
+  // Fade only the displacement near the print edges; outside each local
+  // influence the source UV is exactly the original pixel.
+  d=mix(p,d,smoothstep(.004,.055,edge));
+  return vec4(texture(uSuitcase,d/vec2(2048.,1536.)).rgb,1.);
 }
 vec4 suitcasePicture(vec2 uv){
   vec4 base=texture(uSuitcase,uv);
@@ -1454,9 +1508,9 @@ void main(){
           vec2 d=(uv-(SUITCASE_MIN+SUITCASE_SIZE*vec2(.5,.988)))*CABINET_SIZE;
           vec2 leftFoot=(uv-(SUITCASE_MIN+SUITCASE_SIZE*vec2(.246,.989)))*CABINET_SIZE;
           vec2 rightFoot=(uv-(SUITCASE_MIN+SUITCASE_SIZE*vec2(.752,.989)))*CABINET_SIZE;
-          c*=1.-.24*exp(-pow(d.x/.155,2.)-pow(d.y/.010,2.));
-          c*=1.-.35*max(exp(-pow(leftFoot.x/.028,2.)-pow(leftFoot.y/.005,2.)),
-            exp(-pow(rightFoot.x/.028,2.)-pow(rightFoot.y/.005,2.)));
+          c*=1.-.24*exp(-pow(d.x/.074,2.)-pow(d.y/.0055,2.));
+          c*=1.-.35*max(exp(-pow(leftFoot.x/.014,2.)-pow(leftFoot.y/.003,2.)),
+            exp(-pow(rightFoot.x/.014,2.)-pow(rightFoot.y/.003,2.)));
           if(all(greaterThanEqual(suv,vec2(0.)))&&all(lessThanEqual(suv,vec2(1.)))){
             vec4 suitcase=suitcasePicture(suv);
             c=mix(c,suitcase.rgb*vec3(.94,.91,.87),suitcase.a);
@@ -1641,7 +1695,7 @@ function closeInspection(key){
   const ty=clamp(.79/aspect,.36,.64);
   // Fit the whole object and keep the genuine shelf around it in the frame.
   const distance=Math.max(rect.w*cabinetWidth/(2*ty*aspect*.76),
-      rect.h*cabinetHeight/(2*ty*.72),.28);
+      rect.h*cabinetHeight/(2*ty*.72),key==='suitcase'?.145:.28);
   return [center[0],center[1],center[2]+distance];
 }
 function aimAtInspection(pos,key){
