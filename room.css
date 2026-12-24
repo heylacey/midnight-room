@@ -22,7 +22,8 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
 .fallback-cabinet{position:absolute;left:83%;bottom:17%;height:min(60%,36vw);width:auto;aspect-ratio:666/1522;transform:translateX(-50%);filter:drop-shadow(4px 6px 6px #0009);pointer-events:none}
 #fallback-lamp{position:absolute;left:9.5%;bottom:15%;height:min(47%,56vw);width:auto;transform:translateX(-50%);filter:drop-shadow(2px 3px 3px #0007);pointer-events:none}
 #fallback-chair{position:absolute;left:14%;bottom:9%;height:min(27%,25vw);width:auto;transform:translateX(-50%);pointer-events:none;filter:brightness(.91)}
-.fallback-chair-shadow{position:absolute;left:14%;bottom:8%;width:min(16%,27vh);height:4%;transform:translateX(-50%);background:radial-gradient(ellipse,#140d0ac2,transparent 69%);pointer-events:none}
+/* Match the cutout dimensions and the three visible feet, not its center. */
+.fallback-chair-shadow{position:absolute;left:14%;bottom:9%;height:min(27%,25vw);width:auto;aspect-ratio:1309/1201;transform:translateX(-50%);background:radial-gradient(ellipse 5% 2% at 14.4% 86.7%,#100906d9,transparent),radial-gradient(ellipse 6% 2.4% at 30.3% 99.2%,#100906ed,transparent),radial-gradient(ellipse 5% 2.4% at 87.6% 92.9%,#100906de,transparent),radial-gradient(ellipse 48% 9% at 50% 90%,#140d0aab,transparent);pointer-events:none}
 #room.lamp-lit #fallback-chair{filter:brightness(1.04) saturate(1.05)}
 .fallback-lamp-glow{position:absolute;left:0;top:25%;width:30%;height:58%;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at 50% 35%,#eeb66d50,transparent 65%);pointer-events:none}
 #room.lamp-lit .fallback-lamp-glow{opacity:1}

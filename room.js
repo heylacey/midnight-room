@@ -1028,12 +1028,6 @@ void main(){
       c*=1.-.53*exp(-dot(baseDelta,baseDelta)*2.);
       c*=1.-.12*exp(-dot(baseDelta,baseDelta)*.32);
     }
-    // Darker contact at the feet, with broad soft occlusion beneath the seat.
-    if(uChairReady>.5){
-      vec2 delta=(p.xz-CHAIR_BASE.xz)/vec2(.57,.40);
-      c*=1.-.44*exp(-dot(delta,delta)*2.6);
-      c*=1.-.19*exp(-dot(delta,delta)*.70);
-    }
     // Soft contact occlusion under the feet and cabinet body.
     if(uCabinetReady>.5){
       vec2 delta=p.xz-CABINET_BASE.xz;
@@ -1093,6 +1087,28 @@ void main(){
       float pool=uLampLevel*exp(-dot(delta,delta)*.8);
       c+=pool*vec3(.12,.055,.012);
     }
+  }
+  // The photographed armchair has three visible feet at different depths.
+  // Match each foot's actual opaque tip, rather than using a centered blob
+  // shadow. These fixed world points are the floor intersections of the tips
+  // from the home camera; they remain attached when the viewer looks around.
+  if(floorSurface && uChairReady>.5){
+    vec2 chairNormal=normalize(vec2(-CHAIR_BASE.x,1.25-CHAIR_BASE.z));
+    vec2 chairRight=vec2(chairNormal.y,-chairNormal.x);
+    vec2 delta=p.xz-CHAIR_BASE.xz;
+    vec2 local=vec2(dot(delta,chairRight),dot(delta,chairNormal));
+    // Broad ambient occlusion is behind the front foot, beneath the seat.
+    vec2 body=(local-vec2(.025,-.275))/vec2(.57,.35);
+    float bodyOcclusion=.44*exp(-dot(body,body)*1.30)+.13*exp(-dot(body,body)*.47);
+    // Tight, slightly elongated, soft contact at each individual wooden foot.
+    vec2 leftRear=(local-vec2(-.47145,-.51530))/vec2(.067,.069);
+    vec2 leftFront=(local-vec2(-.23746,-.02367))/vec2(.076,.089);
+    vec2 rightFront=(local-vec2(.47529,-.26434))/vec2(.070,.086);
+    float contact=max(exp(-dot(leftRear,leftRear)*1.9),
+      max(exp(-dot(leftFront,leftFront)*1.9),exp(-dot(rightFront,rightFront)*1.9)));
+    float penumbra=max(exp(-dot(leftRear,leftRear)*.45),
+      max(exp(-dot(leftFront,leftFront)*.45),exp(-dot(rightFront,rightFront)*.45)));
+    c*=(1.-bodyOcclusion)*(1.-.78*contact)*(1.-.20*penumbra);
   }
   // Restrained spill from the TV, mostly on the wall around its bezel.
   if(uTvOn>.5 && backWall){
