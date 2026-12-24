@@ -70,3 +70,7 @@ Selecting the porcelain horse also plays Lacey’s supplied horse neigh recordin
 ### Papa Rick's peppermint jar
 
 The supplied `Peppermint(1).gif` is a single transparent PNG, preserved byte-for-byte as `peppermint-jar.png`. It sits centered on the first shelf, at 75% of its original on-shelf size. Select the jar to lift and tip its original gilded lid, reveal the interior and offer a red-and-white candy from the original artwork. The small invitation “ever got sugar from a stranger?” appears beside the candy, then the jar closes itself at the end of a 2.25-second cycle (700ms opening, 1,050ms hold, 500ms closing). Repeated taps during the offer do not interrupt it; the jar is immediately ready to replay once closed. The actual source pixels are registered into a transparent animated canvas rather than stretching the jar. WebGL and the CSS fallback share the same pose canvas and shelf position. The interaction is silent and honors reduced motion.
+
+### Cozy reading chair
+
+The new rust-corduroy reading chair with a curled sleeping gray-and-white tabby (`cozy-chair-tabby.webp`) is a fixed, floor-anchored transparent prop on the left under the portrait. It preserves photographic proportions through the first-person view, receives warm reflected lamplight, and has a soft floor contact shadow. A matching non-WebGL fallback uses the same asset. The cat is peacefully still; no new click actions or sounds were added.

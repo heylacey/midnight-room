@@ -697,6 +697,8 @@ uniform sampler2D uLampOff;
 uniform sampler2D uLampOn;
 uniform float uLampReady;
 uniform float uLampLevel;
+uniform sampler2D uChair;
+uniform float uChairReady;
 uniform sampler2D uCabinet;
 uniform float uCabinetReady;
 uniform sampler2D uMoon;
@@ -740,6 +742,9 @@ const float ART_FRONT=-4.115;
 // A fixed, floor-anchored cutout facing the stationary camera position.
 const vec3 LAMP_BASE=vec3(-3.34,.002,-3.54);
 const vec2 LAMP_SIZE=vec2(.625,2.06);
+// Cozy chair and asleep tabby, anchored to the oak floor below the portrait.
+const vec3 CHAIR_BASE=vec3(-2.20,.002,-2.94);
+const vec2 CHAIR_SIZE=vec2(1.199,1.10);
 // The supplied empty walnut display cabinet, standing to the right of the TV.
 // Its transparent front artwork is anchored parallel to the rear wall.
 const vec3 CABINET_BASE=vec3(2.60,.002,-3.76);
@@ -948,6 +953,12 @@ void main(){
       vec2 baseDelta=(p.xz-LAMP_BASE.xz)/vec2(.27,.22);
       c*=1.-.53*exp(-dot(baseDelta,baseDelta)*2.);
       c*=1.-.12*exp(-dot(baseDelta,baseDelta)*.32);
+    }
+    // Darker contact at the feet, with broad soft occlusion beneath the seat.
+    if(uChairReady>.5){
+      vec2 delta=(p.xz-CHAIR_BASE.xz)/vec2(.57,.40);
+      c*=1.-.44*exp(-dot(delta,delta)*2.6);
+      c*=1.-.19*exp(-dot(delta,delta)*.70);
     }
     // Soft contact occlusion under the feet and cabinet body.
     if(uCabinetReady>.5){
@@ -1281,6 +1292,28 @@ void main(){
           vec4 off=texture(uLampOff,uv),on=texture(uLampOn,uv);
           vec4 lamp=mix(off,on,uLampLevel);
           c=mix(c,lamp.rgb*mix(vec3(.92,.89,.85),vec3(1.02,1.,.96),uLampLevel),lamp.a);
+        }
+      }
+    }
+  }
+  // A perspective-correct fixed furniture prop, nearer than the floor lamp.
+  // The photo already has the chair's three-quarter angle. Keep it stationary
+  // in the room, rather than rotating toward the moving viewer.
+  if(uChairReady>.5){
+    vec3 chairNormal=normalize(vec3(-CHAIR_BASE.x,0.,1.25-CHAIR_BASE.z));
+    vec3 chairRight=vec3(chairNormal.z,0.,-chairNormal.x);
+    float denom=dot(rd,chairNormal);
+    if(denom<-.0001){
+      float chairT=dot(CHAIR_BASE-ro,chairNormal)/denom;
+      if(chairT>0. && chairT<t && chairT<tvt){
+        vec3 h=ro+rd*chairT-CHAIR_BASE;
+        vec2 xy=vec2(dot(h,chairRight),h.y);
+        vec2 uv=vec2(xy.x/CHAIR_SIZE.x+.5,1.-xy.y/CHAIR_SIZE.y);
+        if(all(greaterThanEqual(uv,vec2(0.))) && all(lessThanEqual(uv,vec2(1.)))){
+          vec4 chair=texture(uChair,uv);
+          float localWarm=uLampLevel*exp(-.50*dot(h+CHAIR_BASE-LAMP_BASE-vec3(0.,1.55,0.),h+CHAIR_BASE-LAMP_BASE-vec3(0.,1.55,0.)));
+          vec3 color=chair.rgb*vec3(.93,.90,.86)*(1.+localWarm*vec3(.27,.17,.06));
+          c=mix(c,color,chair.a);
         }
       }
     }
@@ -1815,6 +1848,7 @@ function loadShelfOrnament(unit,name,src,onReady){
   img.onerror=()=>console.error('Midnight Room: '+src+' unavailable');
   img.src=src;
 }
+loadShelfOrnament(13,'uChair','cozy-chair-tabby.webp',()=>{});
 loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});
 loadShelfOrnament(9,'uRabbit','shelf-rabbit.webp',()=>{rabbitLoaded=true;});
 const horseTexture=gl.createTexture(),uHorseReady=gl.getUniformLocation(program,'uHorseReady');
