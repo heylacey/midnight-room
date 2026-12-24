@@ -174,3 +174,14 @@ body.keyboard-navigation #room:focus-visible::after{bottom:14px}
   #room.flower-patterning .cabinet-flower img{animation:none}
   #room.flower-patterning .cabinet-flower-petals i{animation:none;opacity:0}
 }
+
+/* Papa Rick's original suitcase, with stationary torn-paper photo borders.
+   On non-WebGL devices the same photos have independently phased camera drifts. */
+.cabinet-suitcase{position:absolute;left:9.55%;top:12.19%;width:34.4%;height:11.29%;pointer-events:none;filter:brightness(.94) saturate(.97) drop-shadow(1px 1px 1px #170c0788)}
+.cabinet-suitcase>img,.suitcase-photo-clip,.suitcase-photo-clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.suitcase-photo-clip img{animation:suitcase-memory-drift var(--photo-period,6s) var(--photo-delay,0s) ease-in-out infinite alternate}
+@keyframes suitcase-memory-drift{0%{transform:scale(1.025) rotate(-.28deg) translate(-.15%,.1%);filter:brightness(.995)}100%{transform:scale(1.085) rotate(.32deg) translate(.28%,-.12%);filter:brightness(1.013)}}
+#room.ready .suitcase-photo-clip img,#room.tv-focused .suitcase-photo-clip img,#room.art-focused .suitcase-photo-clip img,#room.book-selected .suitcase-photo-clip img{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.suitcase-photo-clip{display:none}}
+#suitcase-action{z-index:3}
+#room.art-focused #suitcase-action,#room.tv-focused #suitcase-action,#room.book-selected #suitcase-action{display:none}

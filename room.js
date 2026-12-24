@@ -94,6 +94,9 @@ const rabbitButton=document.getElementById('rabbit-action');
 const horseButton=document.getElementById('horse-action');
 const jarButton=document.getElementById('peppermint-action');
 const memoryButton=document.getElementById('memory-action');
+const suitcaseButton=document.getElementById('suitcase-action');
+const suitcaseBaseImage=document.getElementById('suitcase-fallback');
+let suitcaseLoaded=false, suitcaseFallbackReady=false;
 let memoryReady=false;
 const cabinetReturn=document.getElementById('cabinet-return');
 const bookReader=document.getElementById('virtue-reader');
@@ -111,12 +114,15 @@ const rabbitRect={x:.447,y:.540,w:.134,h:.088};
 const horseRect={x:.44,y:.361,w:.316,h:.134};
 // Native 400:500 canvas, centered on the first shelf and grounded at v=.2348.
 const jarRect={x:.402875,y:.1283,w:.19425,h:.1065};
+// The original 4:3 transparent suitcase fits left of the peppermint jar,
+// with the two brass feet on the same shelf baseline.
+const suitcaseRect={x:.0955,y:.1219,w:.344,h:.1129};
 const cabinetView={centerV:.376,span:.555};
 // Cabinet objects have persistent world-registered inspection bounds. The
 // camera moves in the same room, rather than scaling an object into a popup.
 const inspectRects={
   moon:moonRect,flower:flowerRect,rabbit:{x:rabbitRect.x,y:rabbitRect.y-.025,w:rabbitRect.w,h:rabbitRect.h+.025},
-  horse:horseRect,jar:jarRect,memory:{x:.660,y:.526,w:.177,h:.103},
+  horse:horseRect,jar:jarRect,suitcase:suitcaseRect,memory:{x:.660,y:.526,w:.177,h:.103},
   ...Object.fromEntries(bookTitles.map((_,i)=>['book-'+i,{
     x:shelf.x+shelf.w*spineEdges[i],y:shelf.y,
     w:shelf.w*(spineEdges[i+1]-spineEdges[i]),h:shelf.h
@@ -538,6 +544,8 @@ function resizeFallbackBooks(){
   horseButton.hidden=horseButton.hidden||!horseFramesReady;
   place(jarButton,left+(jarRect.x+.018)*w*scale,top+(jarRect.y+jarRect.h*.18)*h*scale,(jarRect.w-.036)*w*scale,jarRect.h*.82*h*scale);
   jarButton.hidden=jarButton.hidden||!jarLoaded;
+  place(suitcaseButton,left+(suitcaseRect.x+suitcaseRect.w*.10)*w*scale,top+suitcaseRect.y*h*scale,suitcaseRect.w*.80*w*scale,suitcaseRect.h*h*scale);
+  suitcaseButton.hidden=suitcaseButton.hidden||!suitcaseFallbackReady;
   place(memoryButton,left+.660*w*scale,top+.526*h*scale,.177*w*scale,.103*h*scale);
   memoryButton.hidden=memoryButton.hidden||!memoryReady;
   positionJarNote([left+(jarRect.x+jarRect.w*.85)*w*scale,top+(jarRect.y+jarRect.h*.376)*h*scale],r);
@@ -562,6 +570,28 @@ const lampFallback=document.getElementById('fallback-lamp');
 const fallback=document.querySelector('.fallback');
 const fallbackArt=document.querySelector('.fallback-art');
 const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+// On non-WebGL devices animate the same five photographs inside fixed clips.
+// No parts of the leather case, paper borders, tree or lettering are replaced.
+const suitcasePhotoPolygons=[[[[340, 667], [633, 600], [707, 924], [412, 990]], 6.1, 0.28], [[[808, 628], [1270, 659], [1240, 1103], [779, 1073]], 7.5, 1.65], [[[1424, 606], [1705, 656], [1644, 998], [1368, 949]], 6.8, 2.1], [[[277, 1057], [664, 1003], [701, 1272], [312, 1328]], 5.4, 0.83], [[[1388, 993], [1757, 1073], [1697, 1354], [1329, 1276]], 6.4, 3.15]];
+const suitcaseFallback=document.querySelector('.cabinet-suitcase');
+for(const [points,period,phase] of suitcasePhotoPolygons){
+  const clip=document.createElement('span'),im=new Image();
+  clip.className='suitcase-photo-clip';
+  const pct=([x,y])=>[x/2048*100,y/1536*100];
+  const corners=points.map(pct);
+  clip.style.clipPath='polygon('+corners.map(([x,y])=>x+'% '+y+'%').join(',')+')';
+  const center=corners.reduce((r,p)=>[r[0]+p[0]/4,r[1]+p[1]/4],[0,0]);
+  im.alt='';im.src='papa-rick-suitcase.webp';
+  im.style.transformOrigin=center[0]+'% '+center[1]+'%';
+  im.style.setProperty('--photo-period',period+'s');
+  im.style.setProperty('--photo-delay',(-phase)+'s');
+  clip.append(im);suitcaseFallback.append(clip);
+}
+bindShelfGesture(suitcaseButton,'suitcase',null);
+function suitcaseFallbackLoaded(){suitcaseFallbackReady=true;resizeFallbackBooks();}
+suitcaseBaseImage.addEventListener('load',suitcaseFallbackLoaded);
+if(suitcaseBaseImage.complete&&suitcaseBaseImage.naturalWidth)queueMicrotask(suitcaseFallbackLoaded);
+
 // The non-WebGL scene translates the same registered shelf and its hit areas.
 function fallbackShelfLook(x,y){
   if(room.classList.contains('ready')||inspectTarget===null||bookReader.open||reduced.matches)return;
@@ -796,6 +826,9 @@ uniform sampler2D uMemoryFrame;
 uniform float uMemoryFrameReady;
 uniform sampler2D uHorse;
 uniform float uHorseReady;
+uniform sampler2D uSuitcase;
+uniform float uSuitcaseReady;
+uniform float uSuitcaseTime;
 uniform sampler2D uPeppermint;
 uniform float uPeppermintReady;
 uniform sampler2D uBooks;
@@ -836,9 +869,81 @@ const vec2 MEMORY_SIZE=vec2(.177,.103);
 // the shelf above, and the deepest hooves rest at the shelf baseline.
 const vec2 HORSE_MIN=vec2(.440,.361);
 const vec2 HORSE_SIZE=vec2(.316,.134);
+const vec2 SUITCASE_MIN=vec2(.0955,.1219);
+const vec2 SUITCASE_SIZE=vec2(.344,.1129);
 const vec2 JAR_MIN=vec2(.402875,.1283);
 const vec2 JAR_SIZE=vec2(.19425,.1065);
 
+
+
+// Animate only the printed photographic interiors of the original suitcase.
+// A slight push-in and individually phased portrait/horse movements mimic
+// little home movies; no generated faces, video files, or altered paper.
+vec2 photoRegion(vec2 q, vec2 center, vec2 radii, vec2 movement){
+  vec2 d=(q-center)/radii;
+  return movement*exp(-dot(d,d)*1.7);
+}
+vec4 livingPhoto(vec2 p,vec2 tl,vec2 tr,vec2 bl,float period,float phase,int scene){
+  mat2 basis=mat2(tr-tl,bl-tl);
+  vec2 q=inverse(basis)*(p-tl);
+  float edge=min(min(q.x,q.y),min(1.-q.x,1.-q.y));
+  if(edge<=.004)return vec4(0.);
+  float t=uSuitcaseTime*6.2831853/period+phase;
+  float push=.061+.025*sin(t);
+  vec2 sampleQ=.5+(q-.5)*(1.-push)+vec2(.016*sin(t+.7),.012*cos(t-.5));
+  float tilt=.011*sin(t+.9);
+  sampleQ+=tilt*vec2(.5-q.y,q.x-.5);
+  // Deformations are deliberately small and softly local; faces retain their
+  // original details and the horse makes a tiny, independent head movement.
+  if(scene==0){
+    sampleQ+=photoRegion(q,vec2(.51,.48),vec2(.38,.42),vec2(.014*sin(t+.9),.009*cos(t)));
+  }else if(scene==1){
+    sampleQ+=photoRegion(q,vec2(.29,.58),vec2(.27,.35),vec2(.010*sin(t+1.4),.013*cos(t+.3)));
+    sampleQ+=photoRegion(q,vec2(.67,.51),vec2(.29,.38),vec2(.010*sin(t-.7),.009*sin(t+.6)));
+  }else if(scene==2){
+    sampleQ+=photoRegion(q,vec2(.50,.48),vec2(.39,.46),vec2(.013*cos(t+.6),.009*sin(t)));
+  }else if(scene==3){
+    sampleQ+=photoRegion(q,vec2(.78,.39),vec2(.30,.37),vec2(.027*sin(t+.5),.017*cos(t+.7)));
+    sampleQ+=photoRegion(q,vec2(.19,.59),vec2(.22,.39),vec2(.010*cos(t),.009*sin(t+1.)));
+  }else{
+    sampleQ+=photoRegion(q,vec2(.44,.54),vec2(.32,.40),vec2(.011*sin(t+.4),.013*cos(t)));
+    sampleQ+=photoRegion(q,vec2(.59,.22),vec2(.25,.24),vec2(.019*cos(t+.8),.014*sin(t-.6)));
+  }
+  sampleQ=clamp(sampleQ,vec2(.014),vec2(.986));
+  vec2 sampleUV=(tl+basis*sampleQ)/vec2(2048.,1536.);
+  vec3 img=texture(uSuitcase,sampleUV).rgb;
+  // A very subtle film exposure variation, never a flash or glitch.
+  img*=1.+.013*sin(t*2.3+phase)+.006*sin(t*5.1);
+  return vec4(img,smoothstep(.004,.028,edge));
+}
+vec4 suitcasePicture(vec2 uv){
+  vec4 base=texture(uSuitcase,uv);
+  if(uSuitcaseTime<0.||base.a<.5)return base;
+  vec2 p=uv*vec2(2048.,1536.);
+  if(p.y<592.||p.y>1360.)return base;
+  vec4 photo=vec4(0.);
+  if(p.x>339.&&p.x<708.&&p.y>599.&&p.y<991. ){
+    photo=livingPhoto(p,vec2(340.,667.),vec2(633.,600.),vec2(412.,990.),6.1,0.28,0);
+    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
+  }
+  if(p.x>778.&&p.x<1271.&&p.y>627.&&p.y<1104. ){
+    photo=livingPhoto(p,vec2(808.,628.),vec2(1270.,659.),vec2(779.,1073.),7.5,1.65,1);
+    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
+  }
+  if(p.x>1367.&&p.x<1706.&&p.y>605.&&p.y<999. ){
+    photo=livingPhoto(p,vec2(1424.,606.),vec2(1705.,656.),vec2(1368.,949.),6.8,2.1,2);
+    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
+  }
+  if(p.x>276.&&p.x<702.&&p.y>1002.&&p.y<1329. ){
+    photo=livingPhoto(p,vec2(277.,1057.),vec2(664.,1003.),vec2(312.,1328.),5.4,0.83,3);
+    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
+  }
+  if(p.x>1328.&&p.x<1758.&&p.y>992.&&p.y<1355. ){
+    photo=livingPhoto(p,vec2(1388.,993.),vec2(1757.,1073.),vec2(1329.,1276.),6.4,3.15,4);
+    if(photo.a>0.)return vec4(mix(base.rgb,photo.rgb,photo.a),base.a);
+  }
+  return base;
+}
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
 float noise(vec2 p){
@@ -1343,6 +1448,20 @@ void main(){
             c=mix(c,memory.rgb*vec3(.94,.91,.87),memory.a);
           }
         }
+        if(uSuitcaseReady>.5){
+          vec2 suv=(uv-SUITCASE_MIN)/SUITCASE_SIZE;
+          // Foot contacts and gentle occlusion on the real wooden shelf.
+          vec2 d=(uv-(SUITCASE_MIN+SUITCASE_SIZE*vec2(.5,.988)))*CABINET_SIZE;
+          vec2 leftFoot=(uv-(SUITCASE_MIN+SUITCASE_SIZE*vec2(.246,.989)))*CABINET_SIZE;
+          vec2 rightFoot=(uv-(SUITCASE_MIN+SUITCASE_SIZE*vec2(.752,.989)))*CABINET_SIZE;
+          c*=1.-.24*exp(-pow(d.x/.155,2.)-pow(d.y/.010,2.));
+          c*=1.-.35*max(exp(-pow(leftFoot.x/.028,2.)-pow(leftFoot.y/.005,2.)),
+            exp(-pow(rightFoot.x/.028,2.)-pow(rightFoot.y/.005,2.)));
+          if(all(greaterThanEqual(suv,vec2(0.)))&&all(lessThanEqual(suv,vec2(1.)))){
+            vec4 suitcase=suitcasePicture(suv);
+            c=mix(c,suitcase.rgb*vec3(.94,.91,.87),suitcase.a);
+          }
+        }
         if(uPeppermintReady>.5){
           vec2 juv=(uv-JAR_MIN)/JAR_SIZE;
           vec2 foot=(uv-(JAR_MIN+JAR_SIZE*vec2(.50,.989)))*CABINET_SIZE;
@@ -1610,7 +1729,7 @@ function placeControl(button,points,r,ready){
   button.hidden=false;
   Object.assign(button.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
   // Exact quadrilateral hit polygons prevent neighboring spines from overlapping at oblique angles.
-  if(button.classList.contains('virtue-spine')||[moonButton,flowerButton,rabbitButton,horseButton,jarButton].includes(button)){
+  if(button.classList.contains('virtue-spine')||[moonButton,flowerButton,rabbitButton,horseButton,jarButton,suitcaseButton].includes(button)){
     const polygon=[ps[0],ps[1],ps[3],ps[2]].map(([x,y])=>`${x-left}px ${y-top}px`).join(',');
     button.style.clipPath='polygon('+polygon+')';
   }
@@ -1643,10 +1762,11 @@ function updateControls(){
   placeControl(horseButton,corners(.470,.375,.721,.491),r,shelfReady&&horseFramesReady);
   placeControl(jarButton,corners(jarRect.x+.018,jarRect.y+jarRect.h*.18,jarRect.x+jarRect.w-.018,jarRect.y+jarRect.h),r,shelfReady&&jarLoaded);
   placeControl(memoryButton,corners(.660,.526,.837,.629),r,shelfReady&&memoryReady);
+  placeControl(suitcaseButton,corners(suitcaseRect.x+suitcaseRect.w*.10,suitcaseRect.y,suitcaseRect.x+suitcaseRect.w*.90,suitcaseRect.y+suitcaseRect.h),r,shelfReady&&suitcaseLoaded);
   positionJarNote(shelfReady?projectPoint(cabinetPoint(jarRect.x+jarRect.w*.85,jarRect.y+jarRect.h*.376),r):null,r);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,catButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,memoryButton,...bookButtons]){
+for(const button of [artButton,lampButton,catButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,memoryButton,suitcaseButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(inspectTarget===null&&!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -1666,6 +1786,7 @@ function draw(){
   gl.uniform1f(uMoonShake,!reduced.matches&&dustAge>0&&dustAge<.92?dustAge:0);
   const now=performance.now(),flowerAge=flowerStarted<0?-1:(now-flowerStarted)/1000;
   const rabbitAge=rabbitStarted<0?-1:(now-rabbitStarted)/1000;
+  gl.uniform1f(uSuitcaseTime,reduced.matches?-1:now/1000);
   gl.uniform1f(uFlowerLevel,flowerLevel);
   gl.uniform1f(uFlowerAge,flowerStarted<0||reduced.matches?3:Math.min(flowerAge,3));
   const flowerPatternAge=flowerPatternStarted<0?-1:(now-flowerPatternStarted)/1000;
@@ -1942,6 +2063,19 @@ function loadShelfOrnament(unit,name,src,onReady){
   img.onerror=()=>console.error('Midnight Room: '+src+' unavailable');
   img.src=src;
 }
+const uSuitcaseTime=gl.getUniformLocation(program,'uSuitcaseTime');
+gl.uniform1f(uSuitcaseTime,reduced.matches?-1:0);
+loadShelfOrnament(14,'uSuitcase','papa-rick-suitcase.webp',()=>{suitcaseLoaded=true;});
+// Throttle the room when still: small photos need fewer refreshes at a
+// distance, while the close-up has almost video-like cadence. Hidden
+// tabs, TV/book views and reduced-motion preferences stay idle.
+function suitcaseClock(){
+  if(suitcaseLoaded&&loaded&&!suitcaseButton.hidden&&!document.hidden&&
+     !reduced.matches&&!tvFocused&&!artFocused&&!bookReader.open)schedule();
+  setTimeout(suitcaseClock,cabinetFocused?42:125);
+}
+setTimeout(suitcaseClock,125);
+reduced.addEventListener?.('change',()=>schedule());
 loadShelfOrnament(13,'uChair','cozy-chair-tabby.webp',()=>{catLoaded=true;});
 loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});
 loadShelfOrnament(9,'uRabbit','shelf-rabbit.webp',()=>{rabbitLoaded=true;});

@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1320">
 <title>Midnight Room</title>
-<link rel="stylesheet" href="room.css?v=69">
+<link rel="stylesheet" href="room.css?v=70">
 <link rel="stylesheet" href="booklet.css?v=37">
 <link rel="stylesheet" href="virtue-reader.css?v=46">
 </head>
 <body>
-<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Hover over the sleeping cat to hear it purr; tap or select it if your browser needs a sound activation. Select the cabinet to walk closer, or select any of its nine books to read it. Select the moon lamp on the lowest open shelf to switch it on and off, the rabbit to make it hop, the horse to make it rear, or the golden flower above to explore three petal-lighting patterns; Shift-click the sunflower to switch it off. Double-click any shelf ornament, photo frame or book to approach it in first person. Move your pointer, drag, or use arrow keys to glance around the shelf; double-click again, choose Step back, or press Escape to return to the dresser. The moon’s quick triple-click still releases fairy dust. Select the peppermint jar on the top shelf to open it and receive a candy. Select the television to approach it and play the LaceyDaisy intro followed by the music collection booklet; select again or press Escape to turn it off and return." tabindex="0">
+<main id="room" aria-label="Midnight Room — look around using your pointer, drag on a touchscreen, or use arrow keys. Select the portrait to walk closer; select it again or press Escape to return. Select the lamp shade to switch it on and off. Hover over the sleeping cat to hear it purr; tap or select it if your browser needs a sound activation. Select the cabinet to walk closer, or select any of its nine books to read it. Select the moon lamp on the lowest open shelf to switch it on and off, the rabbit to make it hop, the horse to make it rear, or the golden flower above to explore three petal-lighting patterns; Shift-click the sunflower to switch it off. Double-click any shelf ornament, photo frame or book to approach it in first person. Move your pointer, drag, or use arrow keys to glance around the shelf; double-click again, choose Step back, or press Escape to return to the dresser. The moon’s quick triple-click still releases fairy dust. Double-click Papa Rick’s suitcase on the top-left shelf to see the five softly animated memories. Select the peppermint jar on the top shelf to open it and receive a candy. Select the television to approach it and play the LaceyDaisy intro followed by the music collection booklet; select again or press Escape to turn it off and return." tabindex="0">
   <div class="fallback" aria-hidden="true">
     <div class="fallback-wall"><img class="fallback-art" src="framed-wonderland-detail.webp" alt=""><div class="fallback-tv"><canvas id="broadcast-screen" width="960" height="540" hidden></canvas></div></div>
     <div class="fallback-floor"></div>
     <div class="fallback-ceiling"></div>
     <div class="fallback-lamp-glow"></div>
-    <div class="fallback-cabinet"><img class="cabinet-picture" src="display-cabinet.webp" alt=""><canvas id="shelf-peppermint-sprite" class="cabinet-peppermint" width="400" height="500" role="img" aria-label="Antique glass jar of peppermints with cowboy charms"></canvas><img class="cabinet-books" src="virtue-books.webp" alt=""><img class="cabinet-books cabinet-books-right" src="virtue-books.webp" alt="" hidden><div class="cabinet-moon-halo"></div><img class="cabinet-moon" src="moon-lamp.webp" alt=""><div class="cabinet-moon-dust"></div><div class="cabinet-flower-halo"></div><div class="cabinet-flower"><img src="shelf-sunflower.webp" alt=""><i class="cabinet-flower-bloom"></i><div class="cabinet-flower-petals"></div></div><div class="cabinet-flower-dust" aria-hidden="true"></div><div class="cabinet-horse-shadow"></div><canvas id="shelf-horse-sprite" class="cabinet-horse" width="760" height="736" role="img" aria-label="Porcelain dun horse figurine with a daisy in its mane"></canvas><div class="cabinet-rabbit-shadow"></div><img class="cabinet-rabbit" src="shelf-rabbit.webp" alt=""><canvas id="shelf-memory-frame" class="cabinet-memory-frame" width="543" height="724" role="img" aria-label="Five childhood portraits in one antique gold daisy frame"></canvas></div>
+    <div class="fallback-cabinet"><img class="cabinet-picture" src="display-cabinet.webp" alt=""><div class="cabinet-suitcase"><img id="suitcase-fallback" src="papa-rick-suitcase.webp" alt=""></div><canvas id="shelf-peppermint-sprite" class="cabinet-peppermint" width="400" height="500" role="img" aria-label="Antique glass jar of peppermints with cowboy charms"></canvas><img class="cabinet-books" src="virtue-books.webp" alt=""><img class="cabinet-books cabinet-books-right" src="virtue-books.webp" alt="" hidden><div class="cabinet-moon-halo"></div><img class="cabinet-moon" src="moon-lamp.webp" alt=""><div class="cabinet-moon-dust"></div><div class="cabinet-flower-halo"></div><div class="cabinet-flower"><img src="shelf-sunflower.webp" alt=""><i class="cabinet-flower-bloom"></i><div class="cabinet-flower-petals"></div></div><div class="cabinet-flower-dust" aria-hidden="true"></div><div class="cabinet-horse-shadow"></div><canvas id="shelf-horse-sprite" class="cabinet-horse" width="760" height="736" role="img" aria-label="Porcelain dun horse figurine with a daisy in its mane"></canvas><div class="cabinet-rabbit-shadow"></div><img class="cabinet-rabbit" src="shelf-rabbit.webp" alt=""><canvas id="shelf-memory-frame" class="cabinet-memory-frame" width="543" height="724" role="img" aria-label="Five childhood portraits in one antique gold daisy frame"></canvas></div>
     <img id="fallback-lamp" src="lamp-off.webp" alt="">
     <div class="fallback-chair-shadow"></div><img id="fallback-chair" src="cozy-chair-tabby.webp" alt="">
   </div>
@@ -42,6 +42,7 @@
   <button id="rabbit-action" class="scene-control" type="button" aria-label="Make the porcelain rabbit hop" hidden></button>
   <button id="horse-action" class="scene-control" type="button" aria-label="Make the porcelain horse rear up and neigh" hidden></button>
   <button id="peppermint-action" class="scene-control" type="button" aria-label="Open the peppermint jar and offer a candy" aria-pressed="false" hidden></button>
+  <button id="suitcase-action" class="scene-control" type="button" aria-label="Inspect Papa Rick’s suitcase of living photographs" hidden></button>
   <button id="memory-action" class="scene-control" type="button" aria-label="Inspect the changing family portrait" hidden></button>
   <div id="peppermint-note" role="status" aria-live="polite" hidden>ever got sugar from a stranger?</div>
   <div id="virtue-spines" aria-label="Fruit of the Spirit books"></div>
@@ -104,6 +105,6 @@
 <script src="booklet.js?v=37"></script>
 <script src="broadcast.js?v=37"></script>
 <script src="virtue-reader.js?v=50"></script>
-<script src="room.js?v=69"></script>
+<script src="room.js?v=70"></script>
 </body>
 </html>
