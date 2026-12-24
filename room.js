@@ -13,6 +13,78 @@ document.addEventListener('pointerdown',()=>document.body.classList.remove('keyb
 const canvas = document.getElementById('view');
 const artButton=document.getElementById('art-action');
 const lampButton=document.getElementById('lamp-action');
+const catButton=document.getElementById('cat-action'),catAudio=document.getElementById('cat-purr');
+const chairFallback=document.getElementById('fallback-chair');
+// Trace the sleeping tabby itself, not the armchair, in native texture UVs.
+const catOutline=[[.353,.405],[.369,.350],[.414,.306],[.479,.291],[.532,.301],[.576,.330],[.614,.329],[.636,.367],[.683,.392],[.693,.407],[.670,.440],[.660,.470],[.605,.486],[.466,.489],[.400,.477],[.363,.446]];
+const chairBase=[-2.60,.002,-2.94],chairWidth=1.199,chairHeight=1.10;
+const chairNorm=Math.hypot(-chairBase[0],1.25-chairBase[2]);
+const chairRight=[(1.25-chairBase[2])/chairNorm,0,chairBase[0]/chairNorm];
+let catLoaded=false;
+let catHovered=false,catTapped=false,catTapTimer=0,purrFade=0;
+catAudio.volume=0;
+function catWantsPurr(){return !document.hidden&&!catButton.hidden&&(catHovered||catTapped);}
+function updatePurr(){
+  cancelAnimationFrame(purrFade);
+  const wanted=catWantsPurr();
+  if(wanted&&catAudio.paused){
+    catAudio.volume=0;
+    try{catAudio.play()?.then(()=>{if(!catWantsPurr())updatePurr();}).catch(()=>{});}catch(_){}
+  }
+  if(!wanted&&catAudio.paused){catAudio.volume=0;return;}
+  const from=catAudio.volume,to=wanted?.52:0,start=performance.now(),duration=wanted?200:180;
+  const fade=t=>{
+    const f=Math.max(0,Math.min(1,(t-start)/duration));
+    catAudio.volume=from+(to-from)*f;
+    if(f<1)purrFade=requestAnimationFrame(fade);
+    else if(!catWantsPurr()){catAudio.pause();try{catAudio.currentTime=0;}catch(_){}}
+  };
+  purrFade=requestAnimationFrame(fade);
+}
+function stopPurr(immediately=false){
+  catHovered=catTapped=false;clearTimeout(catTapTimer);
+  if(immediately){cancelAnimationFrame(purrFade);catAudio.volume=0;catAudio.pause();try{catAudio.currentTime=0;}catch(_){}}
+  else updatePurr();
+}
+function catVisible(value){
+  const wasVisible=!catButton.hidden;
+  catButton.hidden=!value;
+  if(!value&&(wasVisible||catHovered||catTapped))stopPurr();
+}
+catButton.addEventListener('pointerenter',e=>{
+  if(e.pointerType==='touch')return;
+  catHovered=true;updatePurr();
+});
+catButton.addEventListener('pointerleave',e=>{
+  if(e.pointerType==='touch')return;
+  catHovered=false;updatePurr();
+});
+catButton.addEventListener('click',e=>{
+  // On browsers that require a click before audio, the first pet unlocks
+  // playback. Touch and keyboard users also get a short, gentle purr.
+  if(!catHovered||e.detail===0){
+    catTapped=true;clearTimeout(catTapTimer);
+    catTapTimer=setTimeout(()=>{catTapped=false;updatePurr();},4200);
+  }
+  updatePurr();
+});
+window.addEventListener('blur',()=>stopPurr(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPurr(true);});
+// Position the transparent hit target from a projected native silhouette.
+function placeCatPolygon(points,r){
+  if(points.some(p=>!p)){catVisible(false);return;}
+  const l=Math.min(...points.map(p=>p[0])),t=Math.min(...points.map(p=>p[1]));
+  const w=Math.max(...points.map(p=>p[0]))-l,h=Math.max(...points.map(p=>p[1]))-t;
+  if(!w||!h||l+w<0||t+h<0||l>r.width||t>r.height){catVisible(false);return;}
+  Object.assign(catButton.style,{left:l+'px',top:t+'px',width:w+'px',height:h+'px',clipPath:'polygon('+points.map(([x,y])=>(x-l)+'px '+(y-t)+'px').join(',')+')'});
+  catVisible(true);
+}
+function resizeFallbackCat(){
+  if(room.classList.contains('ready'))return;
+  if(tvFocused||artFocused||cabinetFocused||bookReader.open||!chairFallback.complete||!chairFallback.naturalWidth){catVisible(false);return;}
+  const r=room.getBoundingClientRect(),s=chairFallback.getBoundingClientRect();
+  placeCatPolygon(catOutline.map(([u,v])=>[s.left-r.left+u*s.width,s.top-r.top+v*s.height]),r);
+}
 const tvButton=document.getElementById('tv-action');
 const broadcast=window.LaceyBroadcast;
 const cabinetButton=document.getElementById('cabinet-action');
@@ -440,6 +512,7 @@ const bookButtons=bookTitles.map((title,i)=>{
 });
 function resizeFallbackBooks(){
   if(room.classList.contains('ready'))return;
+  resizeFallbackCat();
   const r=room.getBoundingClientRect(),c=document.querySelector('.fallback-cabinet');
   const w=c.offsetWidth,h=c.offsetHeight;if(!w||!h)return;
   let left=r.width*.83-w/2,top=r.height*.83-h,scale=1;
@@ -553,6 +626,7 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('resize',()=>{resizeFallbackApproach();resizeFallbackTV();resizeFallbackBooks();});
 resizeFallbackBooks();
+chairFallback.addEventListener('load',resizeFallbackCat);
 function toggleLamp(){
   lampWanted=!lampWanted;
   lampButton.setAttribute('aria-pressed',String(lampWanted));
@@ -743,7 +817,7 @@ const float ART_FRONT=-4.115;
 const vec3 LAMP_BASE=vec3(-3.34,.002,-3.54);
 const vec2 LAMP_SIZE=vec2(.625,2.06);
 // Cozy chair and asleep tabby, anchored to the oak floor below the portrait.
-const vec3 CHAIR_BASE=vec3(-2.20,.002,-2.94);
+const vec3 CHAIR_BASE=vec3(-2.60,.002,-2.94);
 const vec2 CHAIR_SIZE=vec2(1.199,1.10);
 // The supplied empty walnut display cabinet, standing to the right of the TV.
 // Its transparent front artwork is anchored parallel to the rear wall.
@@ -1539,6 +1613,10 @@ function updateControls(){
     shadeCorners.push([lampBase[0]+lampRight[0]*x,lampBase[1]+y,lampBase[2]+lampRight[2]*x]);
   }
   placeControl(lampButton,shadeCorners,r,lampTexturesLoaded===2&&!artFocused&&!tvFocused&&!flight&&!cabinetFocused);
+  if(catLoaded&&!artFocused&&!tvFocused&&!flight&&!cabinetFocused&&!bookReader.open){
+    const world=(u,v)=>[chairBase[0]+chairRight[0]*(u-.5)*chairWidth,chairBase[1]+(1-v)*chairHeight,chairBase[2]+chairRight[2]*(u-.5)*chairWidth];
+    placeCatPolygon(catOutline.map(([u,v])=>projectPoint(world(u,v),r)),r);
+  }else catVisible(false);
   const cabinetPoint=(u,v)=>[cabinetBase[0]+(u-.5)*cabinetWidth,cabinetBase[1]+(1-v)*cabinetHeight,cabinetBase[2]];
   const corners=(u0,v0,u1,v1)=>[cabinetPoint(u0,v0),cabinetPoint(u1,v0),cabinetPoint(u0,v1),cabinetPoint(u1,v1)];
   const shelfReady=cabinetLoaded&&!artFocused&&!tvFocused&&!flight;
@@ -1552,7 +1630,7 @@ function updateControls(){
   positionJarNote(shelfReady?projectPoint(cabinetPoint(jarRect.x+jarRect.w*.85,jarRect.y+jarRect.h*.376),r):null,r);
   bookButtons.forEach((button,i)=>placeControl(button,corners(shelf.x+shelf.w*spineEdges[i],shelf.y,shelf.x+shelf.w*spineEdges[i+1],shelf.y+shelf.h),r,shelfReady&&booksLoaded));
 }
-for(const button of [artButton,lampButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,memoryButton,...bookButtons]){
+for(const button of [artButton,lampButton,catButton,tvButton,cabinetButton,moonButton,flowerButton,rabbitButton,horseButton,jarButton,memoryButton,...bookButtons]){
   button.addEventListener('pointerenter',()=>{if(inspectTarget===null&&!artFocused&&!tvFocused&&!flight){targetYaw=yaw;targetPitch=pitch;}});
 }
 
@@ -1848,7 +1926,7 @@ function loadShelfOrnament(unit,name,src,onReady){
   img.onerror=()=>console.error('Midnight Room: '+src+' unavailable');
   img.src=src;
 }
-loadShelfOrnament(13,'uChair','cozy-chair-tabby.webp',()=>{});
+loadShelfOrnament(13,'uChair','cozy-chair-tabby.webp',()=>{catLoaded=true;});
 loadShelfOrnament(8,'uFlower','shelf-sunflower.webp',()=>{flowerLoaded=true;});
 loadShelfOrnament(9,'uRabbit','shelf-rabbit.webp',()=>{rabbitLoaded=true;});
 const horseTexture=gl.createTexture(),uHorseReady=gl.getUniformLocation(program,'uHorseReady');
